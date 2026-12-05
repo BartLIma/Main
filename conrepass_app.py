@@ -312,7 +312,7 @@ if st.session_state["acesso_liberado"]:
 
             st.markdown("---")
             st.subheader(f"📌 {menu_blocos} — Convênio nº {instrumento}")
-            renderizar_semaforos_diagnostico(resultado)
+                renderizar_semaforos_diagnostico(resultado)
 
             if "🔑 Identificação" in menu_blocos:
                 col_a, col_b = st.columns(2)
