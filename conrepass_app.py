@@ -579,13 +579,30 @@ if st.session_state["acesso_liberado"]:
                 col_prop = mapa_colunas.get(normalizar_texto("Nome Proponente"))
                 col_uf = mapa_colunas.get(normalizar_texto("UF"))
 
+                # Seletor de Modalidade para as contagens gerenciais (não afeta o quadro de fiscais)
+                filtro_modalidade = st.radio(
+                    "Selecione a Modalidade para análise:",
+                    ["Convênio", "Outras Modalidades"],
+                    horizontal=True
+                )
+
+                if col_mod:
+                    mask_convenio = df[col_mod].astype(str).apply(lambda x: "convenio" in normalizar_texto(x))
+                    if filtro_modalidade == "Convênio":
+                        df_filtrado_mod = df[mask_convenio].copy()
+                    else:
+                        df_filtrado_mod = df[~mask_convenio].copy()
+                else:
+                    df_filtrado_mod = df.copy()
+
                 col_g1, col_g2, col_g3 = st.columns(3)
 
-                # 1. LISTA DOS FISCAIS COM NÚMERO DE CONVÊNIOS + TOTAL GERAL
+                # 1. LISTA DOS FISCAIS COM NÚMERO DE CONVÊNIOS + TOTAL GERAL (Base fixa de convênios)
                 with col_g1:
                     st.markdown("#### 👮 Convênios por Fiscal")
                     if col_fiscal:
-                        s_fiscal = df[col_fiscal].fillna("Não Identificado").astype(str).str.strip()
+                        df_base_fiscais = df[mask_convenio] if col_mod else df
+                        s_fiscal = df_base_fiscais[col_fiscal].fillna("Não Identificado").astype(str).str.strip()
                         s_fiscal = s_fiscal.replace({"": "Não Identificado", "nan": "Não Identificado", "None": "Não Identificado"})
                         df_fiscais = s_fiscal.value_counts().reset_index()
                         df_fiscais.columns = ["Fiscal / Analista", "Qtd. Convênios"]
@@ -593,13 +610,12 @@ if st.session_state["acesso_liberado"]:
                         df_fiscais = pd.concat([df_fiscais, total_row], ignore_index=True)
                         st.dataframe(df_fiscais, use_container_width=True, hide_index=True)
 
-                # 2. CONTAGEM POR TIPO DE ANÁLISE DE PC (INFORMATIZADA OU CONVENCIONAL)
+                # 2. CONTAGEM POR TIPO DE ANÁLISE DE PC (FILTRADO PELA MODALIDADE ESCOLHIDA)
                 with col_g2:
-                    st.markdown("#### 💻 Tipo de Análise de PC")
+                    st.markdown(f"#### 💻 Tipo de Análise ({filtro_modalidade})")
                     if col_pc_inf:
-                        s_pc = df[col_pc_inf].fillna("Não Informado").astype(str).str.strip()
+                        s_pc = df_filtrado_mod[col_pc_inf].fillna("Não Informado").astype(str).str.strip()
                         s_pc = s_pc.replace({"": "Não Informado", "nan": "Não Informado", "None": "Não Informado"})
-                        # Padroniza Sim/Não caso a planilha venha assim, mantendo outros textos intactos
                         s_pc = s_pc.replace({"Sim": "Informatizada", "SIM": "Informatizada", "Não": "Convencional", "NÃO": "Convencional", "Nao": "Convencional"})
                         df_tipo_pc = s_pc.value_counts().reset_index()
                         df_tipo_pc.columns = ["Tipo de Análise", "Qtd."]
@@ -607,26 +623,25 @@ if st.session_state["acesso_liberado"]:
                         df_tipo_pc = pd.concat([df_tipo_pc, total_pc], ignore_index=True)
                         st.dataframe(df_tipo_pc, use_container_width=True, hide_index=True)
 
-                # 3. CONTAGEM POR SITUAÇÃO DA MODALIDADE CONVÊNIOS
+                # 3. CONTAGEM POR SITUAÇÃO (FILTRADO PELA MODALIDADE ESCOLHIDA)
                 with col_g3:
-                    st.markdown("#### 📑 Situação (Modalidade Convênios)")
-                    if col_mod and col_sit:
-                        mask_conv = df[col_mod].astype(str).apply(lambda x: "convenio" in normalizar_texto(x))
-                        df_conv_only = df[mask_conv]
-                        s_sit = df_conv_only[col_sit].fillna("Não Informado").astype(str).str.strip()
+                    st.markdown(f"#### 📑 Situação ({filtro_modalidade})")
+                    if col_sit:
+                        s_sit = df_filtrado_mod[col_sit].fillna("Não Informado").astype(str).str.strip()
+                        s_sit = s_sit.replace({"": "Não Informado", "nan": "Não Informado", "None": "Não Informado"})
                         df_sit_conv = s_sit.value_counts().reset_index()
                         df_sit_conv.columns = ["Situação", "Qtd."]
-                        total_sit = pd.DataFrame([{"Situação": "Total Convênios", "Qtd.": int(df_sit_conv["Qtd."].sum())}])
+                        total_sit = pd.DataFrame([{"Situação": "Total Geral", "Qtd.": int(df_sit_conv["Qtd."].sum())}])
                         df_sit_conv = pd.concat([df_sit_conv, total_sit], ignore_index=True)
                         st.dataframe(df_sit_conv, use_container_width=True, hide_index=True)
 
-                # 4. FILA DE PRIORIZAÇÃO POR FISCAL
+                # 4. FILA DE PRIORIZAÇÃO POR FISCAL (FILTRADO PELA MODALIDADE ESCOLHIDA)
                 st.markdown("---")
-                st.markdown("#### 🎯 Fila de Priorização de Análise por Fiscal")
+                st.markdown(f"#### 🎯 Fila de Priorização de Análise ({filtro_modalidade})")
                 st.caption("Ordenado por: **1º Maior tempo após envio da PC** | **2º Menor percentual de análise concluída**")
 
                 if col_fiscal:
-                    df_prio = df.copy()
+                    df_prio = df_filtrado_mod.copy()
                     df_prio["_Fiscal_Limpo"] = (
                         df_prio[col_fiscal]
                         .fillna("Não Identificado")
@@ -641,7 +656,6 @@ if st.session_state["acesso_liberado"]:
                     if fiscal_selecionado != "Todos os Fiscais":
                         df_prio = df_prio[df_prio["_Fiscal_Limpo"] == fiscal_selecionado]
 
-                    # Colunas numéricas auxiliares para ordenação precisa
                     if col_dias_pc:
                         df_prio["_dias_num"] = pd.to_numeric(
                             df_prio[col_dias_pc].astype(str).str.replace(",", ".").str.strip(),
@@ -655,17 +669,18 @@ if st.session_state["acesso_liberado"]:
                     else:
                         df_prio["_perc_num"] = 0.0
 
-                    # Ordena: Maior dias após envio (descending) e Menor % de análise (ascending)
                     df_prio = df_prio.sort_values(by=["_dias_num", "_perc_num"], ascending=[False, True])
 
-                    # Seleciona apenas as colunas relevantes para exibir na fila
                     cols_exibir = ["Instrumento", "_Fiscal_Limpo"]
+                    if col_mod and col_mod in df_prio.columns:
+                        cols_exibir.append(col_mod)
                     for c_opt in [col_uf, col_prop, col_sit, col_dias_pc, col_perc_pc]:
                         if c_opt and c_opt in df_prio.columns:
                             cols_exibir.append(c_opt)
 
                     df_exibicao = df_prio[cols_exibir].rename(columns={"_Fiscal_Limpo": "Fiscal / Analista"})
                     st.dataframe(df_exibicao, use_container_width=True, hide_index=True)
+
 
 
             # --- RODAPÉ DISCRETO PADRONIZADO ---
