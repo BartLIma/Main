@@ -181,8 +181,7 @@ if st.session_state["acesso_liberado"]:
                     st.write(f"**CNPJ:** {obter_valor(resultado, 'CNPJ')}")
                     st.write(f"**Situação:** {obter_valor(resultado, 'Situacao')}")
                 st.info(f"**Objeto:** {obter_valor(resultado, 'Objeto')}")
-
-                           st.markdown("---")
+                st.markdown("---")
                 if dt_ini and dt_fim and dt_fim > dt_ini:
                     total_dias_vig = (dt_fim - dt_ini).days
                     dias_restantes_vig = (dt_fim - hoje).days
