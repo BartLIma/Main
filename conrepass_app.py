@@ -191,6 +191,7 @@ if st.session_state["acesso_liberado"]:
                     st.write(f"**Situação do Convênio:** {obter_valor(resultado, 'Status de Execucao')}")
                     st.write(f"**Percentual de Evolução da Execução:** {obter_valor(resultado, 'Percental Evolucao da Execucao')}")
                     st.write(f"**Execução Física:** {obter_valor(resultado, 'Execução Física')}")
+                    st.write(f"**Percentual de Evolução da Análise PC:** {obter_valor(resultado, 'Percentual de Evolucao da Analise PC')}")
                 with col_h:
                     st.write(f"**Técnico / Analista:** {obter_valor(resultado, 'Tecnico / Analista')}")
                     st.write(f"**Data de Vínculo Fiscal:** {obter_valor(resultado, 'Data de Vinculo Fiscal')}")
