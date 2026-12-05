@@ -163,7 +163,7 @@ if st.session_state["acesso_liberado"]:
                     "📑 Prestação de Contas",
                     "📝 Monitoramento",
                     "⚠️ Alertas",
-                    "🗒️ Anotações e OBS"
+                    "📈 Painel Gerencial"
                 ]
             )
 
@@ -509,8 +509,8 @@ if st.session_state["acesso_liberado"]:
                 if acordao_tcu and acordao_tcu not in ["-", "0", "Não informado"]:
                     st.info(f"⚖️ **Acórdão TCU 1203:** {acordao_tcu}")
             elif "⚠️ Alertas" in menu_blocos:
-                st.markdown(f"#### 🎯 Alertas do Convênio Selecionado (`{instrumento}`)")
-                
+                st.markdown(f"#### 🎯 Alertas e Observações do Convênio (`{instrumento}`)")
+
                 col_al1, col_al2 = st.columns(2)
                 with col_al1:
                     st.error(f"⚠️ **ALERTA de Execução Financeira:** {obter_valor(resultado, 'ALERTA de Execucao Financeira')}")
@@ -519,16 +519,23 @@ if st.session_state["acesso_liberado"]:
                 with col_al2:
                     st.write(f"**Acórdão TCU1203:** {obter_valor(resultado, 'Acordao TCU1203')}")
                     st.write(f"**Grau de Prioridade:** {obter_valor(resultado, 'Grau de Prioridade')}")
-                    
-                    # Alerta rápido de saldo diferente de zero no convênio selecionado
+
                     saldo_atual = converter_moeda(obter_valor(resultado, 'Saldo em conta'))
                     if abs(saldo_atual) > 0.01:
                         st.warning(f"💰 **Saldo em Conta Diferente de Zero:** R$ {obter_valor(resultado, 'Saldo em conta')}")
 
+                # --- CONTEÚDO MIGRADO: ANOTAÇÕES E OBS ---
+                st.markdown("#### 🗒️ Anotações e Observações do Convênio")
+                st.text_area(
+                    "Observações registradas para este convênio:",
+                    value=str(obter_valor(resultado, 'ANOTACOES OBS', padrao="Sem observações registradas.")).strip(),
+                    height=180,
+                    disabled=True
+                )
+
                 st.markdown("---")
                 st.markdown("#### 📋 Quadro Geral de Alertas por Convênio (Base Completa)")
 
-                # Mapeia as colunas reais de alerta disponíveis no CSV
                 colunas_desejadas = [
                     "Instrumento",
                     "ALERTA de Execucao Financeira",
@@ -545,7 +552,6 @@ if st.session_state["acesso_liberado"]:
 
                 df_alertas = df[colunas_reais_tabela].copy()
 
-                # Filtro opcional para mostrar apenas convênios com algum alerta preenchido
                 apenas_com_alerta = st.checkbox("Mostrar apenas convênios com alertas ativos", value=False)
                 if apenas_com_alerta and len(colunas_reais_tabela) > 1:
                     cols_verificar = colunas_reais_tabela[1:]
@@ -559,6 +565,108 @@ if st.session_state["acesso_liberado"]:
                     df_alertas = df_alertas[mascara]
 
                 st.dataframe(df_alertas, use_container_width=True, hide_index=True)
+
+            elif "📈 Painel Gerencial" in menu_blocos:
+                st.markdown("### 📊 Visão Consolidada da Carteira")
+
+                # Identifica nomes reais das colunas necessárias
+                col_fiscal = mapa_colunas.get(normalizar_texto("Tecnico / Analista"))
+                col_pc_inf = mapa_colunas.get(normalizar_texto("PC Informatizada"))
+                col_mod = mapa_colunas.get(normalizar_texto("Modalidade"))
+                col_sit = mapa_colunas.get(normalizar_texto("Situacao"))
+                col_dias_pc = mapa_colunas.get(normalizar_texto("Dias apos Envio da PC"))
+                col_perc_pc = mapa_colunas.get(normalizar_texto("Percentual de Evolucao da Analise PC"))
+                col_prop = mapa_colunas.get(normalizar_texto("Nome Proponente"))
+                col_uf = mapa_colunas.get(normalizar_texto("UF"))
+
+                col_g1, col_g2, col_g3 = st.columns(3)
+
+                # 1. LISTA DOS FISCAIS COM NÚMERO DE CONVÊNIOS + TOTAL GERAL
+                with col_g1:
+                    st.markdown("#### 👮 Convênios por Fiscal")
+                    if col_fiscal:
+                        s_fiscal = df[col_fiscal].fillna("Não Identificado").astype(str).str.strip()
+                        s_fiscal = s_fiscal.replace({"": "Não Identificado", "nan": "Não Identificado", "None": "Não Identificado"})
+                        df_fiscais = s_fiscal.value_counts().reset_index()
+                        df_fiscais.columns = ["Fiscal / Analista", "Qtd. Convênios"]
+                        total_row = pd.DataFrame([{"Fiscal / Analista": "Total Geral", "Qtd. Convênios": int(df_fiscais["Qtd. Convênios"].sum())}])
+                        df_fiscais = pd.concat([df_fiscais, total_row], ignore_index=True)
+                        st.dataframe(df_fiscais, use_container_width=True, hide_index=True)
+
+                # 2. CONTAGEM POR TIPO DE ANÁLISE DE PC (INFORMATIZADA OU CONVENCIONAL)
+                with col_g2:
+                    st.markdown("#### 💻 Tipo de Análise de PC")
+                    if col_pc_inf:
+                        s_pc = df[col_pc_inf].fillna("Não Informado").astype(str).str.strip()
+                        s_pc = s_pc.replace({"": "Não Informado", "nan": "Não Informado", "None": "Não Informado"})
+                        # Padroniza Sim/Não caso a planilha venha assim, mantendo outros textos intactos
+                        s_pc = s_pc.replace({"Sim": "Informatizada", "SIM": "Informatizada", "Não": "Convencional", "NÃO": "Convencional", "Nao": "Convencional"})
+                        df_tipo_pc = s_pc.value_counts().reset_index()
+                        df_tipo_pc.columns = ["Tipo de Análise", "Qtd."]
+                        total_pc = pd.DataFrame([{"Tipo de Análise": "Total Geral", "Qtd.": int(df_tipo_pc["Qtd."].sum())}])
+                        df_tipo_pc = pd.concat([df_tipo_pc, total_pc], ignore_index=True)
+                        st.dataframe(df_tipo_pc, use_container_width=True, hide_index=True)
+
+                # 3. CONTAGEM POR SITUAÇÃO DA MODALIDADE CONVÊNIOS
+                with col_g3:
+                    st.markdown("#### 📑 Situação (Modalidade Convênios)")
+                    if col_mod and col_sit:
+                        mask_conv = df[col_mod].astype(str).apply(lambda x: "convenio" in normalizar_texto(x))
+                        df_conv_only = df[mask_conv]
+                        s_sit = df_conv_only[col_sit].fillna("Não Informado").astype(str).str.strip()
+                        df_sit_conv = s_sit.value_counts().reset_index()
+                        df_sit_conv.columns = ["Situação", "Qtd."]
+                        total_sit = pd.DataFrame([{"Situação": "Total Convênios", "Qtd.": int(df_sit_conv["Qtd."].sum())}])
+                        df_sit_conv = pd.concat([df_sit_conv, total_sit], ignore_index=True)
+                        st.dataframe(df_sit_conv, use_container_width=True, hide_index=True)
+
+                # 4. FILA DE PRIORIZAÇÃO POR FISCAL
+                st.markdown("---")
+                st.markdown("#### 🎯 Fila de Priorização de Análise por Fiscal")
+                st.caption("Ordenado por: **1º Maior tempo após envio da PC** | **2º Menor percentual de análise concluída**")
+
+                if col_fiscal:
+                    df_prio = df.copy()
+                    df_prio["_Fiscal_Limpo"] = (
+                        df_prio[col_fiscal]
+                        .fillna("Não Identificado")
+                        .astype(str)
+                        .str.strip()
+                        .replace({"": "Não Identificado", "nan": "Não Identificado", "None": "Não Identificado"})
+                    )
+
+                    lista_fiscais_filtro = ["Todos os Fiscais"] + sorted(df_prio["_Fiscal_Limpo"].unique().tolist())
+                    fiscal_selecionado = st.selectbox("Selecione o Fiscal / Analista para priorizar:", lista_fiscais_filtro)
+
+                    if fiscal_selecionado != "Todos os Fiscais":
+                        df_prio = df_prio[df_prio["_Fiscal_Limpo"] == fiscal_selecionado]
+
+                    # Colunas numéricas auxiliares para ordenação precisa
+                    if col_dias_pc:
+                        df_prio["_dias_num"] = pd.to_numeric(
+                            df_prio[col_dias_pc].astype(str).str.replace(",", ".").str.strip(),
+                            errors="coerce"
+                        ).fillna(-1)
+                    else:
+                        df_prio["_dias_num"] = -1
+
+                    if col_perc_pc:
+                        df_prio["_perc_num"] = df_prio[col_perc_pc].apply(converter_percentual)
+                    else:
+                        df_prio["_perc_num"] = 0.0
+
+                    # Ordena: Maior dias após envio (descending) e Menor % de análise (ascending)
+                    df_prio = df_prio.sort_values(by=["_dias_num", "_perc_num"], ascending=[False, True])
+
+                    # Seleciona apenas as colunas relevantes para exibir na fila
+                    cols_exibir = ["Instrumento", "_Fiscal_Limpo"]
+                    for c_opt in [col_uf, col_prop, col_sit, col_dias_pc, col_perc_pc]:
+                        if c_opt and c_opt in df_prio.columns:
+                            cols_exibir.append(c_opt)
+
+                    df_exibicao = df_prio[cols_exibir].rename(columns={"_Fiscal_Limpo": "Fiscal / Analista"})
+                    st.dataframe(df_exibicao, use_container_width=True, hide_index=True)
+
 
             # --- RODAPÉ DISCRETO PADRONIZADO ---
             st.markdown("---")
