@@ -322,7 +322,7 @@ if st.session_state["acesso_liberado"]:
                     st.write(f"**Situação:** {obter_valor(resultado, 'Situacao')}")
                 st.info(f"**Objeto:** {obter_valor(resultado, 'Objeto')}")
 # --- FIM DA PARTE 2 ---
-                        elif "📅 Vigência / Datas" in menu_blocos:
+            elif "📅 Vigência / Datas" in menu_blocos:
                 inicio_str = obter_valor(resultado, 'Inicio Vigencia')
                 fim_str = obter_valor(resultado, 'Fim Vigencia')
                 limite_pc_str = obter_valor(resultado, 'Data Limite para Apresentar PC')
