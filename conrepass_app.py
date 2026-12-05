@@ -345,7 +345,7 @@ if st.session_state["acesso_liberado"]:
                             f"🔎 **Nota Técnica (Descompasso):** A execução financeira ({perc_exec_financeira:.2f}%) está "
                             f"**{perc_exec_financeira - perc_fisica_100:.2f} pontos percentuais** acima da execução física ({perc_fisica_100:.2f}%)."
                         )
-                        elif "📑 Prestação de Contas" in menu_blocos:
+            elif "📑 Prestação de Contas" in menu_blocos:
                 col_e, col_f = st.columns(2)
                 with col_e:
                     st.write(f"**Dias de Atraso Envio da PC:** {obter_valor(resultado, 'Dias de Atraso Envio da PC')}")
