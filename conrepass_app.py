@@ -103,6 +103,11 @@ if st.session_state["acesso_liberado"]:
 
     df.columns = df.columns.str.strip()
     mapa_colunas = {normalizar_texto(col): col for col in df.columns}
+    # Remove linhas com erro de fórmula do Excel (#REF!, #N/D, etc.) ou vazias na coluna Instrumento
+    df = df[df["Instrumento"].notna()]
+    df = df[~df["Instrumento"].astype(str).str.strip().str.startswith("#")]
+    df = df[df["Instrumento"].astype(str).str.strip() != ""]
+  
 
     def obter_valor(linha_df, nome_coluna, padrao="Não informado"):
         chave = normalizar_texto(nome_coluna)
