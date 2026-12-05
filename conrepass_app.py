@@ -597,11 +597,26 @@ if st.session_state["acesso_liberado"]:
 
                 col_g1, col_g2, col_g3 = st.columns(3)
 
-                # 1. LISTA DOS FISCAIS COM NÚMERO DE CONVÊNIOS + TOTAL GERAL (Base fixa de convênios)
+                               # 1. LISTA DOS FISCAIS COM NÚMERO DE CONVÊNIOS + FILTRO DE SITUAÇÃO
                 with col_g1:
                     st.markdown("#### 👮 Convênios por Fiscal")
                     if col_fiscal:
-                        df_base_fiscais = df[mask_convenio] if col_mod else df
+                        df_base_fiscais = df[mask_convenio].copy() if col_mod else df.copy()
+
+                        if col_sit:
+                            df_base_fiscais["_Sit_Limpa"] = (
+                                df_base_fiscais[col_sit]
+                                .fillna("Não Informado")
+                                .astype(str)
+                                .str.strip()
+                                .replace({"": "Não Informado", "nan": "Não Informado", "None": "Não Informado"})
+                            )
+                            opcoes_sit = ["Todas as Situações"] + sorted(df_base_fiscais["_Sit_Limpa"].unique().tolist())
+                            sit_fiscal_sel = st.selectbox("Filtrar situação (Fiscais):", opcoes_sit, key="filtro_sit_fiscal")
+
+                            if sit_fiscal_sel != "Todas as Situações":
+                                df_base_fiscais = df_base_fiscais[df_base_fiscais["_Sit_Limpa"] == sit_fiscal_sel]
+
                         s_fiscal = df_base_fiscais[col_fiscal].fillna("Não Identificado").astype(str).str.strip()
                         s_fiscal = s_fiscal.replace({"": "Não Identificado", "nan": "Não Identificado", "None": "Não Identificado"})
                         df_fiscais = s_fiscal.value_counts().reset_index()
@@ -609,6 +624,7 @@ if st.session_state["acesso_liberado"]:
                         total_row = pd.DataFrame([{"Fiscal / Analista": "Total Geral", "Qtd. Convênios": int(df_fiscais["Qtd. Convênios"].sum())}])
                         df_fiscais = pd.concat([df_fiscais, total_row], ignore_index=True)
                         st.dataframe(df_fiscais, use_container_width=True, hide_index=True)
+
 
                 # 2. CONTAGEM POR TIPO DE ANÁLISE DE PC (FILTRADO PELA MODALIDADE ESCOLHIDA)
                 with col_g2:
