@@ -74,16 +74,6 @@ if st.session_state["acesso_liberado"]:
             except Exception:
                 continue
         return None
-    def barra_progresso_colorida(percentual_0_a_100, cor_hex, texto_interno=""):
-        largura = max(0.0, min(100.0, float(percentual_0_a_100)))
-        html = f"""
-        <div style="width: 100%; background-color: #e9ecef; border-radius: 8px; height: 22px; overflow: hidden; margin-bottom: 10px;">
-            <div style="width: {largura}%; background-color: {cor_hex}; height: 100%; text-align: center; color: white; font-weight: bold; font-size: 12px; line-height: 22px; transition: width 0.4s ease;">
-                {texto_interno}
-            </div>
-        </div>
-        """
-        st.markdown(html, unsafe_allow_html=True)
 
     # CARREGAMENTO TRI-SEGURO ATUALIZADO
     try:
@@ -181,8 +171,8 @@ if st.session_state["acesso_liberado"]:
                     st.write(f"**CNPJ:** {obter_valor(resultado, 'CNPJ')}")
                     st.write(f"**Situação:** {obter_valor(resultado, 'Situacao')}")
                 st.info(f"**Objeto:** {obter_valor(resultado, 'Objeto')}")
-                st.markdown("---")
-                            elif "📅 Vigência / Datas" in menu_blocos:
+
+            elif "📅 Vigência / Datas" in menu_blocos:
                 inicio_str = obter_valor(resultado, 'Inicio Vigencia')
                 fim_str = obter_valor(resultado, 'Fim Vigencia')
                 limite_pc_str = obter_valor(resultado, 'Data Limite para Apresentar PC')
@@ -196,7 +186,6 @@ if st.session_state["acesso_liberado"]:
                     st.write(f"**Data Limite para Apresentar PC:** {limite_pc_str}")
                     st.write(f"**Prestação de Contas Apresentada em:** {envio_pc_str}")
 
-                # Definição das datas convertidas (precisa vir antes do 'if')
                 dt_ini = converter_data(inicio_str)
                 dt_fim = converter_data(fim_str)
                 dt_lim = converter_data(limite_pc_str)
@@ -206,44 +195,34 @@ if st.session_state["acesso_liberado"]:
                 st.markdown("---")
                 if dt_ini and dt_fim and dt_fim > dt_ini:
                     total_dias_vig = (dt_fim - dt_ini).days
+                    dias_passados = (hoje - dt_ini).days
+                    perc_vig = max(0.0, min(1.0, dias_passados / total_dias_vig))
                     dias_restantes_vig = (dt_fim - hoje).days
 
-                    if dias_restantes_vig <= 0:
-                        # Prazo esgotado -> Barra 100% vermelha
-                        st.write("**Status da Vigência:** Prazo esgotado (0% restante)")
-                        barra_progresso_colorida(100, "#dc3545", "VIGÊNCIA ESGOTADA")
-                    else:
-                        perc_restante = max(0.0, min(100.0, (dias_restantes_vig / total_dias_vig) * 100))
-                        # Verde se ainda tem mais de 25% do prazo; Azul se está no quarto final
-                        cor_barra = "#28a745" if perc_restante > 25 else "#007bff"
-                        st.write(f"**Prazo Restante da Vigência:** {perc_restante:.1f}% ({dias_restantes_vig} dias restantes)")
-                        barra_progresso_colorida(perc_restante, cor_barra, f"{perc_restante:.1f}% restante")
+                    st.write(f"**Linha do Tempo da Vigência:** {perc_vig * 100:.1f}% decorrida")
+                    st.progress(perc_vig)
 
                     if dt_env:
                         if dt_env < dt_fim:
                             st.success(f"✅ **Apresentação Antecipada:** A PC foi enviada {(dt_fim - dt_env).days} dias antes do término da vigência!")
                         else:
                             st.info(f"📩 **PC Enviada:** Apresentada em {envio_pc_str}.")
-                    elif dias_restantes_vig > 0:
+                    elif dias_restantes_vig >= 0:
                         st.info(f"⏳ **Em Vigência:** Restam **{dias_restantes_vig} dias** para o término da execução.")
                     else:
                         st.warning("⚠️ **Vigência Encerrada:** Convênio em fase de Prestação de Contas (prazo de 60 dias).")
                         if dt_lim and dt_lim > dt_fim:
                             total_prazo_pc = (dt_lim - dt_fim).days
+                            dias_apos_fim = (hoje - dt_fim).days
+                            perc_pc_prazo = max(0.0, min(1.0, dias_apos_fim / total_prazo_pc))
                             dias_restantes_pc = (dt_lim - hoje).days
 
-                            if dias_restantes_pc <= 0:
-                                st.write("**Prazo para Entrega da PC (60 dias):** Esgotado")
-                                barra_progresso_colorida(100, "#dc3545", "PRAZO DE PC EXPIRADO")
-                                st.error(f"🚨 **Prazo Expirado:** Atraso de **{abs(dias_restantes_pc)} dias** na entrega da PC!")
-                            else:
-                                perc_pc_restante = max(0.0, min(100.0, (dias_restantes_pc / total_prazo_pc) * 100))
-                                cor_pc = "#28a745" if perc_pc_restante > 25 else "#007bff"
-                                st.write(f"**Prazo Restante para Entrega da PC:** {perc_pc_restante:.1f}% ({dias_restantes_pc} dias restantes)")
-                                barra_progresso_colorida(perc_pc_restante, cor_pc, f"{perc_pc_restante:.1f}% restante")
+                            st.write(f"**Decurso do Prazo para Entrega da PC (60 dias):** {perc_pc_prazo * 100:.1f}%")
+                            st.progress(perc_pc_prazo)
+                            if dias_restantes_pc >= 0:
                                 st.warning(f"⏰ Restam **{dias_restantes_pc} dias** para a data limite de entrega da PC ({limite_pc_str}).")
-
-            
+                            else:
+                                st.error(f"🚨 **Prazo Expirado:** Atraso de **{abs(dias_restantes_pc)} dias** na entrega da PC!")
 # --- FIM DO BLOCO 1 ---
             elif "📊 Execução Financeira" in menu_blocos:
                 col_c, col_d = st.columns(2)
