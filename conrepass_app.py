@@ -257,8 +257,8 @@ if st.session_state["acesso_liberado"]:
                                 st.warning(f"⏰ Restam **{dias_restantes_pc} dias** para a data limite de entrega da PC ({limite_pc_str}).")
 
            
-# --- FIM DO BLOCO 1 ---
-       elif "📊 Execução Financeira" in menu_blocos:
+# --- FIM DO BLOCO 1 ---       
+            elif "📊 Execução Financeira" in menu_blocos:
                 val_global_str = obter_valor(resultado, 'Valor Global')
                 val_empenhado_str = obter_valor(resultado, 'Valor Empenhado')
                 val_liberado_str = obter_valor(resultado, 'Valor Liberado')
