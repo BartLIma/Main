@@ -508,6 +508,58 @@ if st.session_state["acesso_liberado"]:
                     st.error(f"⚠️ **ALERTA Sem Pgt + 150 Dias:** {alerta_150}")
                 if acordao_tcu and acordao_tcu not in ["-", "0", "Não informado"]:
                     st.info(f"⚖️ **Acórdão TCU 1203:** {acordao_tcu}")
+            elif "⚠️ Alertas" in menu_blocos:
+                st.markdown(f"#### 🎯 Alertas do Convênio Selecionado (`{instrumento}`)")
+                
+                col_al1, col_al2 = st.columns(2)
+                with col_al1:
+                    st.error(f"⚠️ **ALERTA de Execução Financeira:** {obter_valor(resultado, 'ALERTA de Execucao Financeira')}")
+                    st.error(f"⚠️ **ALERTA Sem Desembolso:** {obter_valor(resultado, 'ALERTA Sem Desembolso')}")
+                    st.error(f"⚠️ **ALERTA Sem Pgt + 150 Dias:** {obter_valor(resultado, 'ALERTA Sem Pgt + 150 Dias')}")
+                with col_al2:
+                    st.write(f"**Acórdão TCU1203:** {obter_valor(resultado, 'Acordao TCU1203')}")
+                    st.write(f"**Grau de Prioridade:** {obter_valor(resultado, 'Grau de Prioridade')}")
+                    
+                    # Alerta rápido de saldo diferente de zero no convênio selecionado
+                    saldo_atual = converter_moeda(obter_valor(resultado, 'Saldo em conta'))
+                    if abs(saldo_atual) > 0.01:
+                        st.warning(f"💰 **Saldo em Conta Diferente de Zero:** R$ {obter_valor(resultado, 'Saldo em conta')}")
+
+                st.markdown("---")
+                st.markdown("#### 📋 Quadro Geral de Alertas por Convênio (Base Completa)")
+
+                # Mapeia as colunas reais de alerta disponíveis no CSV
+                colunas_desejadas = [
+                    "Instrumento",
+                    "ALERTA de Execucao Financeira",
+                    "ALERTA Sem Desembolso",
+                    "ALERTA Sem Pgt + 150 Dias",
+                    "Acordao TCU1203",
+                    "Grau de Prioridade"
+                ]
+                colunas_reais_tabela = [
+                    mapa_colunas[normalizar_texto(c)]
+                    for c in colunas_desejadas
+                    if normalizar_texto(c) in mapa_colunas
+                ]
+
+                df_alertas = df[colunas_reais_tabela].copy()
+
+                # Filtro opcional para mostrar apenas convênios com algum alerta preenchido
+                apenas_com_alerta = st.checkbox("Mostrar apenas convênios com alertas ativos", value=False)
+                if apenas_com_alerta and len(colunas_reais_tabela) > 1:
+                    cols_verificar = colunas_reais_tabela[1:]
+                    mascara = df_alertas[cols_verificar].apply(
+                        lambda linha: any(
+                            pd.notna(v) and str(v).strip() not in ["", "-", "0", "nan", "None", "Não"]
+                            for v in linha
+                        ),
+                        axis=1
+                    )
+                    df_alertas = df_alertas[mascara]
+
+                st.dataframe(df_alertas, use_container_width=True, hide_index=True)
+
             # --- RODAPÉ DISCRETO PADRONIZADO ---
             st.markdown("---")
             st.markdown(
