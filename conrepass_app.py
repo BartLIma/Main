@@ -302,12 +302,28 @@ if st.session_state["acesso_liberado"]:
                 use_container_width=True
             )
 
-            st.markdown("---")
+                        st.markdown("---")
             if "Painel Gerencial" not in menu_blocos:
                 st.subheader(f"📌 {menu_blocos} — Convênio nº {instrumento}")
                 renderizar_semaforos_diagnostico(resultado)
             else:
                 st.subheader(f"📌 {menu_blocos}")
+
+            if "🔑 Identificação" in menu_blocos:
+                col_a, col_b = st.columns(2)
+                with col_a:
+                    st.write(f"**Instrumento:** {obter_valor(resultado, 'Instrumento')}")
+                    st.write(f"**Ano:** {obter_valor(resultado, 'Ano')}")
+                    st.write(f"**Modalidade:** {obter_valor(resultado, 'Modalidade')}")
+                    st.write(f"**Processo SEI:** {obter_valor(resultado, 'Processo SEI')}")
+                with col_b:
+                    st.write(f"**Nome Proponente:** {obter_valor(resultado, 'Nome Proponente')}")
+                    st.write(f"**CNPJ:** {obter_valor(resultado, 'CNPJ')}")
+                    st.write(f"**Situação:** {obter_valor(resultado, 'Situacao')}")
+                st.info(f"**Objeto:** {obter_valor(resultado, 'Objeto')}")
+
+            elif "📅 Vigência / Datas" in menu_blocos:
+
 # --- FIM DA PARTE 1B ---
 
            
