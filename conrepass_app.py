@@ -345,7 +345,7 @@ if st.session_state["acesso_liberado"]:
                             f"🔎 **Nota Técnica (Descompasso):** A execução financeira ({perc_exec_financeira:.2f}%) está "
                             f"**{perc_exec_financeira - perc_fisica_100:.2f} pontos percentuais** acima da execução física ({perc_fisica_100:.2f}%)."
                         )
-            elif "📑 Prestação de Contas" in menu_blocos:
+                        elif "📑 Prestação de Contas" in menu_blocos:
                 col_e, col_f = st.columns(2)
                 with col_e:
                     st.write(f"**Dias de Atraso Envio da PC:** {obter_valor(resultado, 'Dias de Atraso Envio da PC')}")
@@ -377,6 +377,34 @@ if st.session_state["acesso_liberado"]:
                             st.info(f"⏱️ Tempo decorrido desde o envio da PC: **{int(dias_espera)} dias**.")
                     except Exception:
                         pass
+
+                # --- RESUMO FINANCEIRO DE ENCERRAMENTO (APÓS ALERTA DE EFICIÊNCIA) ---
+                st.markdown("---")
+                saldo_str = obter_valor(resultado, 'Saldo em conta')
+                devolvido_str = obter_valor(resultado, 'Vl Devolvido')
+                exec_fin_cc_str = obter_valor(resultado, 'Execucao Financeira Concedente e Convenente')
+                dev_uniao_str = obter_valor(resultado, 'Devolucao de Saldo p Uniao')
+                resto_pagar_str = obter_valor(resultado, 'Resto a Pagar')
+
+                # Regra do Resto a Pagar: se saldo = 0, então CANCELADO
+                saldo_num = converter_moeda(saldo_str)
+                if saldo_num == 0.0:
+                    resto_pagar_exibicao = "CANCELADO"
+                else:
+                    resto_pagar_exibicao = f"R$ {resto_pagar_str}" if resto_pagar_str != "Não informado" else resto_pagar_str
+
+                col_fin_pc1, col_fin_pc2 = st.columns(2)
+                with col_fin_pc1:
+                    st.write(f"**Saldo em Conta:** R$ {saldo_str}")
+                    st.write(f"**Vl Devolvido:** R$ {devolvido_str}")
+                    st.write(f"**Execução Financeira Conc./Conv.:** {exec_fin_cc_str}")
+                with col_fin_pc2:
+                    st.write(f"**Devolução de Saldo p/ União:** {dev_uniao_str}")
+                    if resto_pagar_exibicao == "CANCELADO":
+                        st.error(f"**Resto a Pagar:** {resto_pagar_exibicao}")
+                    else:
+                        st.warning(f"**Resto a Pagar:** {resto_pagar_exibicao}")
+
 
             elif "📝 Monitoramento" in menu_blocos:
                 situacao_exec = str(obter_valor(resultado, 'Status de Execucao'))
