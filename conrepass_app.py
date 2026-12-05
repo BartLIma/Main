@@ -98,6 +98,133 @@ if st.session_state["acesso_liberado"]:
         """
         st.markdown(html, unsafe_allow_html=True)
 
+        def renderizar_semaforos_diagnostico(linha_df):
+        """Renderiza os 4 cartões de semáforo inspirados no painel CONSULTA do Excel."""
+        def fmt_brl(v):
+            return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+        situacao_geral = str(obter_valor(linha_df, 'Situacao', padrao=""))
+        status_exec = str(obter_valor(linha_df, 'Status de Execucao', padrao=""))
+        em_exec = ("em execu" in normalizar_texto(status_exec)) or ("em execu" in normalizar_texto(situacao_geral))
+
+        val_empenhado = converter_moeda(obter_valor(linha_df, 'Valor Empenhado'))
+        val_liberado = converter_moeda(obter_valor(linha_df, 'Valor Liberado'))
+        val_ingresso = converter_moeda(obter_valor(linha_df, 'Ingresso de $'))
+        val_movimentado = converter_moeda(obter_valor(linha_df, 'Total em Movimentacoes Financeiras'))
+        saldo_conta = converter_moeda(obter_valor(linha_df, 'Saldo em conta'))
+        dev_uniao = converter_moeda(obter_valor(linha_df, 'Devolucao de Saldo p Uniao'))
+        vl_devolvido = converter_moeda(obter_valor(linha_df, 'Vl Devolvido'))
+        resto_pagar = converter_moeda(obter_valor(linha_df, 'Resto a Pagar'))
+
+        perc_fisica = converter_percentual(obter_valor(linha_df, 'Execução Física')) * 100
+        perc_analise = converter_percentual(obter_valor(linha_df, 'Percentual de Evolucao da Analise PC')) * 100
+
+        dt_ini = converter_data(obter_valor(linha_df, 'Inicio Vigencia'))
+        dt_fim = converter_data(obter_valor(linha_df, 'Fim Vigencia'))
+        dt_env = converter_data(obter_valor(linha_df, 'Data de Envio da PC'))
+        hoje = datetime.now()
+
+        # --- SEMÁFORO 1: CONCILIAÇÃO FINANCEIRA (SUA FÓRMULA) ---
+        inconformidade = (val_liberado + val_ingresso - val_movimentado - dev_uniao) - vl_devolvido
+        if abs(inconformidade) <= 0.01:
+            s1_cor, s1_bg, s1_icone = "#155724", "#d4edda", "🟢"
+            s1_titulo = "CONCILIAÇÃO REGULAR"
+            s1_detalhe = "Sem diferença de devolução"
+        elif inconformidade > 0.01:
+            s1_cor, s1_bg, s1_icone = "#721c24", "#f8d7da", "🔴"
+            s1_titulo = "INCONFORMIDADE FINANCEIRA"
+            s1_detalhe = f"Não devolveu {fmt_brl(inconformidade)}"
+        else:
+            s1_cor, s1_bg, s1_icone = "#856404", "#fff3cd", "🟡"
+            s1_titulo = "DEVOLUÇÃO A MAIOR"
+            s1_detalhe = f"Diferença de {fmt_brl(abs(inconformidade))}"
+
+        # --- SEMÁFORO 2: VIGÊNCIA & EXECUÇÃO ---
+        if dt_fim and dt_fim < hoje:
+            if perc_fisica >= 99.9:
+                s2_cor, s2_bg, s2_icone = "#155724", "#d4edda", "🟢"
+                s2_titulo = "EXECUÇÃO FÍSICA 100%"
+                s2_detalhe = "Vigência encerrada / Objeto concluído"
+            else:
+                s2_cor, s2_bg, s2_icone = "#856404", "#fff3cd", "🟡"
+                s2_titulo = "VIGÊNCIA ESGOTADA"
+                s2_detalhe = f"Execução Física em {perc_fisica:.1f}%"
+        elif dt_ini and dt_fim and dt_fim > dt_ini:
+            dias_rest = (dt_fim - hoje).days
+            perc_tempo = ((hoje - dt_ini).days / (dt_fim - dt_ini).days) * 100
+            if (perc_tempo - perc_fisica) > 25:
+                s2_cor, s2_bg, s2_icone = "#721c24", "#f8d7da", "🔴"
+                s2_titulo = "SITUAÇÃO CRÍTICA / RITMO"
+                s2_detalhe = f"Físico {perc_fisica:.0f}% vs Prazo {perc_tempo:.0f}%"
+            else:
+                s2_cor, s2_bg, s2_icone = "#155724", "#d4edda", "🟢"
+                s2_titulo = "EXECUÇÃO ADEQUADA"
+                s2_detalhe = f"Restam {dias_rest} dias de vigência"
+        else:
+            s2_cor, s2_bg, s2_icone = "#004085", "#cce5ff", "🔵"
+            s2_titulo = status_exec.upper()[:24] if status_exec else "EM MONITORAMENTO"
+            s2_detalhe = f"Execução Física: {perc_fisica:.1f}%"
+
+        # --- SEMÁFORO 3: PRESTAÇÃO DE CONTAS & ANÁLISE ---
+        atraso_envio = converter_moeda(obter_valor(linha_df, 'Dias de Atraso Envio da PC'))
+        dias_apos_envio = converter_moeda(obter_valor(linha_df, 'Dias apos Envio da PC'))
+
+        if perc_analise >= 99.9:
+            s3_cor, s3_bg, s3_icone = "#155724", "#d4edda", "🟢"
+            s3_titulo = "ANÁLISE PC CONCLUÍDA"
+            s3_detalhe = "100% analisada"
+        elif dt_env and dt_fim and dt_env < dt_fim:
+            s3_cor, s3_bg, s3_icone = "#155724", "#d4edda", "🟢"
+            s3_titulo = "ENVIO PC ANTECIPADO"
+            s3_detalhe = f"Análise em {perc_analise:.0f}% ({int(dias_apos_envio)}d)"
+        elif atraso_envio > 0 and not dt_env:
+            s3_cor, s3_bg, s3_icone = "#721c24", "#f8d7da", "🔴"
+            s3_titulo = "ATRASO NO ENVIO DA PC"
+            s3_detalhe = f"{int(atraso_envio)} dias em atraso"
+        elif dias_apos_envio > 90 and perc_analise < 50:
+            s3_cor, s3_bg, s3_icone = "#721c24", "#f8d7da", "🔴"
+            s3_titulo = "ATRASO NA ANÁLISE"
+            s3_detalhe = f"{int(dias_apos_envio)} dias ({perc_analise:.0f}% concl.)"
+        else:
+            s3_cor, s3_bg, s3_icone = "#856404", "#fff3cd", "🟡"
+            s3_titulo = "PC EM DESENVOLVIMENTO"
+            s3_detalhe = f"Evolução Análise: {perc_analise:.0f}%"
+
+        # --- SEMÁFORO 4: RESTO A PAGAR & SALDO EM CONTA ---
+        if abs(saldo_conta) <= 0.01:
+            s4_cor, s4_bg, s4_icone = "#155724", "#d4edda", "🟢"
+            s4_titulo = "RAP CANCELADO / ZERADO"
+            s4_detalhe = "Saldo em conta: R$ 0,00"
+        elif not em_exec and abs(saldo_conta) > 0.01:
+            s4_cor, s4_bg, s4_icone = "#721c24", "#f8d7da", "🔴"
+            s4_titulo = "SALDO RESIDUAL EM CONTA"
+            s4_detalhe = f"Saldo: {fmt_brl(saldo_conta)}"
+        else:
+            s4_cor, s4_bg, s4_icone = "#856404", "#fff3cd", "🟡"
+            s4_titulo = "SALDO / RP EM EXECUÇÃO"
+            s4_detalhe = f"Saldo: {fmt_brl(saldo_conta)}"
+
+        # Renderização visual dos 4 cartões lado a lado
+        c1, c2, c3, c4 = st.columns(4)
+        cards = [
+            (c1, s1_cor, s1_bg, s1_icone, s1_titulo, s1_detalhe),
+            (c2, s2_cor, s2_bg, s2_icone, s2_titulo, s2_detalhe),
+            (c3, s3_cor, s3_bg, s3_icone, s3_titulo, s3_detalhe),
+            (c4, s4_cor, s4_bg, s4_icone, s4_titulo, s4_detalhe),
+        ]
+        for col, cor, bg, icone, titulo, detalhe in cards:
+            with col:
+                st.markdown(
+                    f"""
+                    <div style="background-color: {bg}; border-left: 6px solid {cor}; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; min-height: 82px;">
+                        <div style="color: {cor}; font-weight: 800; font-size: 12px; letter-spacing: 0.3px;">{icone} {titulo}</div>
+                        <div style="color: #212529; font-size: 12px; margin-top: 4px; font-weight: 500;">{detalhe}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
+
+
     # CARREGAMENTO TRI-SEGURO ATUALIZADO
     try:
         df = pd.read_csv(
@@ -181,6 +308,11 @@ if st.session_state["acesso_liberado"]:
 
             st.markdown("---")
             st.subheader(f"📌 {menu_blocos} — Convênio nº {instrumento}")
+#renderizar_semaforos_diagnostico(resultado) 
+
+            st.markdown("---")
+            st.subheader(f"📌 {menu_blocos} — Convênio nº {instrumento}")
+            renderizar_semaforos_diagnostico(resultado)
 
             if "🔑 Identificação" in menu_blocos:
                 col_a, col_b = st.columns(2)
