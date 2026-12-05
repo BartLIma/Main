@@ -302,7 +302,7 @@ if st.session_state["acesso_liberado"]:
                 use_container_width=True
             )
 
-                        st.markdown("---")
+            st.markdown("---")
             if "Painel Gerencial" not in menu_blocos:
                 st.subheader(f"📌 {menu_blocos} — Convênio nº {instrumento}")
                 renderizar_semaforos_diagnostico(resultado)
