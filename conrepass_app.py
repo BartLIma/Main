@@ -408,6 +408,7 @@ if st.session_state["acesso_liberado"]:
 
             elif "📝 Monitoramento" in menu_blocos:
                 situacao_exec = str(obter_valor(resultado, 'Status de Execucao'))
+                situacao_geral = str(obter_valor(resultado, 'Situacao'))
                 evol_exec_str = obter_valor(resultado, 'Percental Evolucao da Execucao')
                 exec_fisica_str = obter_valor(resultado, 'Execução Física')
                 analise_pc_str = obter_valor(resultado, 'Percentual de Evolucao da Analise PC')
@@ -418,7 +419,8 @@ if st.session_state["acesso_liberado"]:
 
                 col_g, col_h = st.columns(2)
                 with col_g:
-                    st.write(f"**Situação do Convênio:** {situacao_exec}")
+                    st.write(f"**Situação Geral:** {situacao_geral}")
+                    st.write(f"**Status de Execução:** {situacao_exec}")
                 with col_h:
                     st.write(f"**Técnico / Analista:** {obter_valor(resultado, 'Tecnico / Analista')}")
                     st.write(f"**Data de Vínculo Fiscal:** {obter_valor(resultado, 'Data de Vinculo Fiscal')}")
@@ -435,7 +437,14 @@ if st.session_state["acesso_liberado"]:
                     st.write(f"**Evolução Análise PC:** {analise_pc_str}")
                     st.progress(perc_analise)
 
-                if "execu" in situacao_exec.lower():
+                st.markdown("---")
+                st.markdown("#### 🚨 Central de Críticas e Alertas de Monitoramento")
+
+                # Verifica se o convênio está "Em Execução" (checa tanto Status de Execucao quanto Situacao)
+                em_execucao = ("em execu" in normalizar_texto(situacao_exec)) or ("em execu" in normalizar_texto(situacao_geral))
+
+                # 1. Comparativo de Ritmo (apenas se estiver Em Execução)
+                if em_execucao:
                     dt_ini = converter_data(obter_valor(resultado, 'Inicio Vigencia'))
                     dt_fim = converter_data(obter_valor(resultado, 'Fim Vigencia'))
                     if dt_ini and dt_fim and dt_fim > dt_ini:
@@ -445,24 +454,57 @@ if st.session_state["acesso_liberado"]:
                         else:
                             st.success(f"✅ **Ritmo Adequado:** Execução ({perc_exec*100:.0f}%) compatível com o tempo decorrido ({perc_tempo*100:.0f}%).")
 
-            elif "⚠️ Alertas" in menu_blocos:
-                st.error(f"⚠️ **ALERTA de Execução Financeira:** {obter_valor(resultado, 'ALERTA de Execucao Financeira')}")
-                st.error(f"⚠️ **ALERTA Sem Desembolso:** {obter_valor(resultado, 'ALERTA Sem Desembolso')}")
-                st.error(f"⚠️ **ALERTA Sem Pgt + 150 Dias:** {obter_valor(resultado, 'ALERTA Sem Pgt + 150 Dias')}")
-                st.write(f"**Acórdão TCU1203:** {obter_valor(resultado, 'Acordao TCU1203')}")
-                st.write(f"**Grau de Prioridade:** {obter_valor(resultado, 'Grau de Prioridade')}")
+                # Coleta e conversão de valores financeiros para as regras de auditoria
+                val_empenhado = converter_moeda(obter_valor(resultado, 'Valor Empenhado'))
+                val_liberado = converter_moeda(obter_valor(resultado, 'Valor Liberado'))
+                val_ingresso = converter_moeda(obter_valor(resultado, 'Ingresso de $'))
+                val_movimentado = converter_moeda(obter_valor(resultado, 'Total em Movimentacoes Financeiras'))
+                saldo_conta = converter_moeda(obter_valor(resultado, 'Saldo em conta'))
+                dev_uniao = converter_moeda(obter_valor(resultado, 'Devolucao de Saldo p Uniao'))
+                vl_devolvido_total = converter_moeda(obter_valor(resultado, 'Vl Devolvido'))
+                resto_pagar = converter_moeda(obter_valor(resultado, 'Resto a Pagar'))
 
-            elif "🗒️ Anotações e OBS" in menu_blocos:
-                st.text_area(
-                    "🗒️ Observações registradas para este convênio:",
-                    value=str(obter_valor(resultado, 'ANOTACOES OBS', padrao="")).strip(),
-                    height=250,
-                    disabled=True
-                )
+                # Formata número para moeda brasileira (R$ 1.234,56)
+                def fmt_brl(v):
+                    return f"R$ {v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
-            with st.sidebar.expander("🛠️ Conferir Colunas do CSV"):
-                st.write(list(df.columns))
+                # 2. Alertas exclusivos para convênios DIFERENTES de "Em Execução"
+                if not em_execucao:
+                    # 2A. Saldo em Empenho / Resto a Pagar
+                    saldo_empenho = resto_pagar if resto_pagar > 0 else max(0.0, val_empenhado - val_liberado)
+                    if saldo_empenho > 0.01:
+                        st.error(f"🚨 **Alerta de Saldo em Empenho:** Convênio não está em execução, mas possui saldo em empenho/RP de **{fmt_brl(saldo_empenho)}**.")
 
+                    # 2B. Saldo em Conta residual
+                    if saldo_conta > 0.01:
+                        st.warning(f"⚠️ **Alerta de Saldo em Conta:** Convênio fora de execução ainda apresenta saldo bancário de **{fmt_brl(saldo_conta)}**.")
+
+                    # 2C. Cálculo de Inconformidade no Saldo:
+                    # (Desembolso + Ingresso de Contrapartida + Rendimentos - Valor Movimentado - Devolvido a União) - (Devolvido União + Devolvido Convenente) > 0
+                    termo_1 = val_liberado + val_ingresso - val_movimentado - dev_uniao
+                    termo_2 = vl_devolvido_total
+                    inconformidade = termo_1 - termo_2
+
+                    if inconformidade > 0.01:
+                        st.error(
+                            f"🛑 **Inconformidade de {fmt_brl(inconformidade)}:** Diferença apurada na conciliação entre "
+                            f"recursos ingressados/movimentados e valores devolvidos em convênio não vigente/fora de execução."
+                        )
+
+                # 3. Alertas da Planilha (Consolidados no Monitoramento)
+                alerta_fin = str(obter_valor(resultado, 'ALERTA de Execucao Financeira', padrao="")).strip()
+                alerta_desemb = str(obter_valor(resultado, 'ALERTA Sem Desembolso', padrao="")).strip()
+                alerta_150 = str(obter_valor(resultado, 'ALERTA Sem Pgt + 150 Dias', padrao="")).strip()
+                acordao_tcu = str(obter_valor(resultado, 'Acordao TCU1203', padrao="")).strip()
+
+                if alerta_fin and alerta_fin not in ["-", "0", "Não informado"]:
+                    st.error(f"⚠️ **ALERTA de Execução Financeira:** {alerta_fin}")
+                if alerta_desemb and alerta_desemb not in ["-", "0", "Não informado"]:
+                    st.error(f"⚠️ **ALERTA Sem Desembolso:** {alerta_desemb}")
+                if alerta_150 and alerta_150 not in ["-", "0", "Não informado"]:
+                    st.error(f"⚠️ **ALERTA Sem Pgt + 150 Dias:** {alerta_150}")
+                if acordao_tcu and acordao_tcu not in ["-", "0", "Não informado"]:
+                    st.info(f"⚖️ **Acórdão TCU 1203:** {acordao_tcu}")
             # --- RODAPÉ DISCRETO PADRONIZADO ---
             st.markdown("---")
             st.markdown(
