@@ -1,172 +1,3 @@
-import pandas as pd
-import streamlit as st
-import unicodedata
-from io import BytesIO
-from datetime import datetime
-# Senha fixa
-senha_correta = "ditre123"
-
-if "acesso_liberado" not in st.session_state:
-    st.session_state["acesso_liberado"] = False
-
-# --- TELA DE LOGIN SEGURA ---
-if not st.session_state["acesso_liberado"]:
-    st.title("🔐 Guardiã dos Dados - Autenticação")
-    col_login, _ = st.columns(2)
-    with col_login:
-        senha = st.text_input("Digite a senha para acessar:", type="password")
-        if st.button("Entrar", use_container_width=True):
-            if senha == senha_correta:
-                st.session_state["acesso_liberado"] = True
-                st.rerun()
-            else:
-                st.error("Senha incorreta! Tente novamente.")
-
-# --- APLICATIVO PRINCIPAL LIBERADO ---
-if st.session_state["acesso_liberado"]:
-
-    def normalizar_texto(texto):
-        t = str(texto).strip().lower()
-        t = "".join(c for c in unicodedata.normalize("NFD", t) if unicodedata.category(c) != "Mn")
-        return " ".join(t.split())
-
-    def tratar_formato_cientifico(valor, eh_cnpj=False):
-        s = str(valor).strip()
-        if not s or s.lower() == "nan":
-            return ""
-        if s.endswith('.0'):
-            s = s[:-2]
-        s_checagem = s.replace(",", ".").lower()
-        if 'e+' in s_checagem:
-            try:
-                s = f"{float(s_checagem):.0f}"
-            except Exception:
-                pass
-        if eh_cnpj:
-            s_limpo = s.replace(".", "").replace(",", "").replace("-", "").replace("/", "").strip()
-            s = s_limpo.zfill(14) if (s_limpo.isdigit() and len(s_limpo) < 14) else s_limpo
-        return s
-
-    def tratar_sei(x):
-        return tratar_formato_cientifico(x, eh_cnpj=False)
-
-    def tratar_cnpj(x):
-        return tratar_formato_cientifico(x, eh_cnpj=True)
-
-    # CARREGAMENTO TRI-SEGURO ATUALIZADO
-    try:
-        df = pd.read_csv(
-            "convenios.csv",
-            sep=",",
-            encoding="utf-8-sig",
-            dtype={"Instrumento": str},
-            converters={
-                "Ano": lambda x: str(x).replace(".0", "").strip(),
-                "CNPJ": tratar_cnpj,
-                "Processo SEI": tratar_sei
-            }
-        )
-    except Exception:
-        df = pd.read_csv(
-            "convenios.csv",
-            sep=";",
-            encoding="utf-8-sig",
-            dtype={"Instrumento": str},
-            converters={
-                "Ano": lambda x: str(x).replace(".0", "").strip(),
-                "CNPJ": tratar_cnpj,
-                "Processo SEI": tratar_sei
-            }
-        )
-
-    df.columns = df.columns.str.strip()
-    mapa_colunas = {normalizar_texto(col): col for col in df.columns}
-
-    def obter_valor(linha_df, nome_coluna, padrao="Não informado"):
-        chave = normalizar_texto(nome_coluna)
-        col_real = mapa_colunas.get(chave)
-        if col_real and col_real in linha_df.columns:
-            val = linha_df[col_real].values[0]
-            if pd.isna(val) or str(val).strip() == "" or str(val).strip().lower() == "nan":
-                return padrao
-            return val
-        return f"[Coluna '{nome_coluna}' não encontrada]"
-        
-    def converter_percentual(valor):
-        """Converte strings como '75,5%' ou números em float de 0.0 a 1.0 para st.progress."""
-        if valor is None or str(valor).strip() in ["", "Não informado", "nan", "None"]:
-            return 0.0
-        s = str(valor).replace("%", "").replace(",", ".").strip()
-        try:
-            num = float(s)
-            if num > 1.0:
-                num = num / 100.0
-            return max(0.0, min(1.0, num))
-        except Exception:
-            return 0.0
-
-    def converter_data(valor):
-        """Converte datas no formato DD/MM/AAAA ou AAAA-MM-DD."""
-        s = str(valor).strip()
-        for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y"):
-            try:
-                return datetime.strptime(s[:10], fmt)
-            except Exception:
-                continue
-        return None
-    st.title("🔍 Consulta de Convênios (Conrepass)")
-
-    col_sel, _ = st.columns(2)
-    with col_sel:
-        instrumentos = sorted(df["Instrumento"].dropna().unique())
-        instrumento = st.selectbox("Selecione o número do convênio:", instrumentos)
-
-    if instrumento:
-        resultado = df[df["Instrumento"].astype(str).str.strip() == str(instrumento).strip()]
-
-        if not resultado.empty:
-            st.sidebar.header("Menu de Controle")
-            menu_blocos = st.sidebar.radio(
-                "Selecione o Bloco de Informações",
-                [
-                    "🔑 Identificação",
-                    "📅 Vigência / Datas",
-                    "📊 Execução Financeira",
-                    "📑 Prestação de Contas",
-                    "📝 Monitoramento",
-                    "⚠️ Alertas",
-                    "🗒️ Anotações e OBS"
-                ]
-            )
-
-            st.sidebar.markdown("---")
-            st.sidebar.subheader("Ações do Repass")
-
-            csv_data = df.to_csv(sep=";", index=False, encoding="utf-8-sig").encode("utf-8-sig")
-            st.sidebar.download_button(
-                label="📥 Baixar Base Completa",
-                data=csv_data,
-                file_name="convenios_atualizado.csv",
-                mime="text/csv",
-                use_container_width=True
-            )
-
-            st.markdown("---")
-            st.subheader(f"📌 {menu_blocos} — Convênio nº {instrumento}")
-
-            if "🔑 Identificação" in menu_blocos:
-                col_a, col_b = st.columns(2)
-                with col_a:
-                    st.write(f"**Instrumento:** {obter_valor(resultado, 'Instrumento')}")
-                    st.write(f"**Ano:** {obter_valor(resultado, 'Ano')}")
-                    st.write(f"**Modalidade:** {obter_valor(resultado, 'Modalidade')}")
-                    st.write(f"**Processo SEI:** {obter_valor(resultado, 'Processo SEI')}")
-                with col_b:
-                    st.write(f"**Nome Proponente:** {obter_valor(resultado, 'Nome Proponente')}")
-                    st.write(f"**CNPJ:** {obter_valor(resultado, 'CNPJ')}")
-                    st.write(f"**Situação:** {obter_valor(resultado, 'Situacao')}")
-                st.info(f"**Objeto:** {obter_valor(resultado, 'Objeto')}")
-
             elif "📅 Vigência / Datas" in menu_blocos:
                 inicio_str = obter_valor(resultado, 'Inicio Vigencia')
                 fim_str = obter_valor(resultado, 'Fim Vigencia')
@@ -218,41 +49,6 @@ if st.session_state["acesso_liberado"]:
                                 st.warning(f"⏰ Restam **{dias_restantes_pc} dias** para a data limite de entrega da PC ({limite_pc_str}).")
                             else:
                                 st.error(f"🚨 **Prazo Expirado:** Atraso de **{abs(dias_restantes_pc)} dias** na entrega da PC!")
-
-
-            elif "📊 Execução Financeira" in menu_blocos:
-                col_c, col_d = st.columns(2)
-                with col_c:
-                    st.write(f"**Valor Global:** R$ {obter_valor(resultado, 'Valor Global')}")
-                    st.write(f"**Valor Empenhado:** R$ {obter_valor(resultado, 'Valor Empenhado')}")
-                    st.write(f"**Valor Liberado:** R$ {obter_valor(resultado, 'Valor Liberado')}")
-                    st.write(f"**Valor de Contrapartida:** R$ {obter_valor(resultado, 'Valor de Contrapartida')}")
-                    st.write(f"**Ingresso de R$ (Rendimentos/Contrapartida):** {obter_valor(resultado, 'Ingresso de $')}")
-                with col_d:
-                    st.write(f"**Total em Movimentações:** R$ {obter_valor(resultado, 'Total em Movimentacoes Financeiras')}")
-                    st.write(f"**Saldo em Conta:** R$ {obter_valor(resultado, 'Saldo em conta')}")
-                    st.write(f"**Vl Devolvido:** R$ {obter_valor(resultado, 'Vl Devolvido')}")
-                    st.write(f"**Execução Financeira Conc./Conv.:** {obter_valor(resultado, 'Execucao Financeira Concedente e Convenente')}")
-                    st.write(f"**Devolução de Saldo p/ União:** R$ {obter_valor(resultado, 'Devolucao de Saldo p Uniao')}")
-                st.warning(f"**Resto a Pagar:** R$ {obter_valor(resultado, 'Resto a Pagar')}")
-
-                    analise_pc_str = obter_valor(resultado, 'Percentual de Evolucao da Analise PC')
-                    dias_apos_envio_str = obter_valor(resultado, 'Dias apos Envio da PC')
-                    perc_analise = converter_percentual(analise_pc_str)
-
-                    st.write(f"**Percentual de Evolução da Análise PC:** {analise_pc_str}")
-                    st.progress(perc_analise)
-
-                    # Alerta de eficiência da análise com base nos dias após o envio
-                    try:
-                        dias_espera = float(str(dias_apos_envio_str).replace(",", "."))
-                        if dias_espera > 90 and perc_analise < 0.50:
-                            st.error(f"🐢 **Alerta de Eficiência:** PC enviada há **{int(dias_espera)} dias** com apenas **{perc_analise*100:.0f}%** da análise concluída.")
-                        elif dias_espera > 0:
-                            st.info(f"⏱️ Tempo decorrido desde o envio da PC: **{int(dias_espera)} dias**.")
-                    except Exception:
-                        pass
-                    
             elif "📝 Monitoramento" in menu_blocos:
                 situacao_exec = str(obter_valor(resultado, 'Status de Execucao'))
                 evol_exec_str = obter_valor(resultado, 'Percental Evolucao da Execucao')
@@ -292,30 +88,19 @@ if st.session_state["acesso_liberado"]:
                             st.warning(f"⚠️ **Atenção ao Ritmo:** Já decorreram **{perc_tempo*100:.0f}%** da vigência, mas a execução está em **{perc_exec*100:.0f}%**.")
                         else:
                             st.success(f"✅ **Ritmo Adequado:** Execução ({perc_exec*100:.0f}%) compatível com o tempo decorrido ({perc_tempo*100:.0f}%).")
+                    analise_pc_str = obter_valor(resultado, 'Percentual de Evolucao da Analise PC')
+                    dias_apos_envio_str = obter_valor(resultado, 'Dias apos Envio da PC')
+                    perc_analise = converter_percentual(analise_pc_str)
 
+                    st.write(f"**Percentual de Evolução da Análise PC:** {analise_pc_str}")
+                    st.progress(perc_analise)
 
-            elif "⚠️ Alertas" in menu_blocos:
-                st.error(f"⚠️ **ALERTA de Execução Financeira:** {obter_valor(resultado, 'ALERTA de Execucao Financeira')}")
-                st.error(f"⚠️ **ALERTA Sem Desembolso:** {obter_valor(resultado, 'ALERTA Sem Desembolso')}")
-                st.error(f"⚠️ **ALERTA Sem Pgt + 150 Dias:** {obter_valor(resultado, 'ALERTA Sem Pgt + 150 Dias')}")
-                st.write(f"**Acórdão TCU1203:** {obter_valor(resultado, 'Acordao TCU1203')}")
-                st.write(f"**Grau de Prioridade:** {obter_valor(resultado, 'Grau de Prioridade')}")
-
-            elif "🗒️ Anotações e OBS" in menu_blocos:
-                st.text_area(
-                    "🗒️ Observações registradas para este convênio:",
-                    value=str(obter_valor(resultado, 'ANOTACOES OBS', padrao="")).strip(),
-                    height=250,
-                    disabled=True
-                )
-
-            # Diagnóstico discreto das colunas reais do CSV (ajuda caso alguma coluna mude de nome)
-            with st.sidebar.expander("🛠️ Conferir Colunas do CSV"):
-                st.write(list(df.columns))
-
-            # --- RODAPÉ DISCRETO PADRONIZADO ---
-            st.markdown("---")
-            st.markdown(
-                "<p style='text-align:right; font-size:12px; color:gray;'>Bartolomeu Lima - Corecon-ES 1541</p>",
-                unsafe_allow_html=True
-            )
+                    # Alerta de eficiência da análise com base nos dias após o envio
+                    try:
+                        dias_espera = float(str(dias_apos_envio_str).replace(",", "."))
+                        if dias_espera > 90 and perc_analise < 0.50:
+                            st.error(f"🐢 **Alerta de Eficiência:** PC enviada há **{int(dias_espera)} dias** com apenas **{perc_analise*100:.0f}%** da análise concluída.")
+                        elif dias_espera > 0:
+                            st.info(f"⏱️ Tempo decorrido desde o envio da PC: **{int(dias_espera)} dias**.")
+                    except Exception:
+                        pass
