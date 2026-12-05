@@ -1,11 +1,11 @@
 import pandas as pd
 import streamlit as st
+import unicodedata
 from io import BytesIO
 
 # Senha fixa
 senha_correta = "ditre123"
 
-# Inicializa o estado de acesso na sessão se não existir
 if "acesso_liberado" not in st.session_state:
     st.session_state["acesso_liberado"] = False
 
@@ -25,29 +25,26 @@ if not st.session_state["acesso_liberado"]:
 # --- APLICATIVO PRINCIPAL LIBERADO ---
 if st.session_state["acesso_liberado"]:
 
-    # Função robusta que converte qualquer formato científico
+    def normalizar_texto(texto):
+        t = str(texto).strip().lower()
+        t = "".join(c for c in unicodedata.normalize("NFD", t) if unicodedata.category(c) != "Mn")
+        return " ".join(t.split())
+
     def tratar_formato_cientifico(valor, eh_cnpj=False):
         s = str(valor).strip()
         if not s or s.lower() == "nan":
             return ""
-
         if s.endswith('.0'):
             s = s[:-2]
-
         s_checagem = s.replace(",", ".").lower()
         if 'e+' in s_checagem:
             try:
-                num_puro = f"{float(s_checagem):.0f}"
-                s = num_puro
+                s = f"{float(s_checagem):.0f}"
             except Exception:
                 pass
-
         if eh_cnpj:
             s_limpo = s.replace(".", "").replace(",", "").replace("-", "").replace("/", "").strip()
-            if s_limpo.isdigit() and len(s_limpo) < 14:
-                s = s_limpo.zfill(14)
-            else:
-                s = s_limpo
+            s = s_limpo.zfill(14) if (s_limpo.isdigit() and len(s_limpo) < 14) else s_limpo
         return s
 
     def tratar_sei(x):
@@ -83,10 +80,20 @@ if st.session_state["acesso_liberado"]:
         )
 
     df.columns = df.columns.str.strip()
+    mapa_colunas = {normalizar_texto(col): col for col in df.columns}
+
+    def obter_valor(linha_df, nome_coluna, padrao="Não informado"):
+        chave = normalizar_texto(nome_coluna)
+        col_real = mapa_colunas.get(chave)
+        if col_real and col_real in linha_df.columns:
+            val = linha_df[col_real].values[0]
+            if pd.isna(val) or str(val).strip() == "" or str(val).strip().lower() == "nan":
+                return padrao
+            return val
+        return f"[Coluna '{nome_coluna}' não encontrada]"
 
     st.title("🔍 Consulta de Convênios (Conrepass)")
 
-    # Seleção de convênio em formato compacto no topo da tela
     col_sel, _ = st.columns(2)
     with col_sel:
         instrumentos = sorted(df["Instrumento"].dropna().unique())
@@ -96,9 +103,6 @@ if st.session_state["acesso_liberado"]:
         resultado = df[df["Instrumento"].astype(str).str.strip() == str(instrumento).strip()]
 
         if not resultado.empty:
-            idx_registro = resultado.index
-
-            # --- MENU LATERAL VERTICALIZADO ---
             st.sidebar.header("Menu de Controle")
             menu_blocos = st.sidebar.radio(
                 "Selecione o Bloco de Informações",
@@ -125,88 +129,90 @@ if st.session_state["acesso_liberado"]:
                 use_container_width=True
             )
 
-            # --- CONTEÚDO DINÂMICO CONFORME SELEÇÃO DO MENU ---
             st.markdown("---")
             st.subheader(f"📌 {menu_blocos} — Convênio nº {instrumento}")
 
             if "🔑 Identificação" in menu_blocos:
                 col_a, col_b = st.columns(2)
                 with col_a:
-                    st.write(f"**Instrumento:** {resultado.loc[idx_registro, 'Instrumento'].values[0]}")
-                    st.write(f"**Ano:** {resultado.loc[idx_registro, 'Ano'].values[0]}")
-                    st.write(f"**Modalidade:** {resultado.loc[idx_registro, 'Modalidade'].values[0]}")
-                    st.write(f"**Processo SEI:** {resultado.loc[idx_registro, 'Processo SEI'].values[0]}")
+                    st.write(f"**Instrumento:** {obter_valor(resultado, 'Instrumento')}")
+                    st.write(f"**Ano:** {obter_valor(resultado, 'Ano')}")
+                    st.write(f"**Modalidade:** {obter_valor(resultado, 'Modalidade')}")
+                    st.write(f"**Processo SEI:** {obter_valor(resultado, 'Processo SEI')}")
                 with col_b:
-                    st.write(f"**Nome Proponente:** {resultado.loc[idx_registro, 'Nome Proponente'].values[0]}")
-                    st.write(f"**CNPJ:** {resultado.loc[idx_registro, 'CNPJ'].values[0]}")
-                    st.write(f"**Situação:** {resultado.loc[idx_registro, 'Situacao'].values[0]}")
-                st.info(f"**Objeto:** {resultado.loc[idx_registro, 'Objeto'].values[0]}")
+                    st.write(f"**Nome Proponente:** {obter_valor(resultado, 'Nome Proponente')}")
+                    st.write(f"**CNPJ:** {obter_valor(resultado, 'CNPJ')}")
+                    st.write(f"**Situação:** {obter_valor(resultado, 'Situacao')}")
+                st.info(f"**Objeto:** {obter_valor(resultado, 'Objeto')}")
 
             elif "📅 Vigência / Datas" in menu_blocos:
-                st.write(f"**Início Vigência:** {resultado.loc[idx_registro, 'Inicio Vigencia'].values[0]}")
-                st.write(f"**Fim Vigência:** {resultado.loc[idx_registro, 'Fim Vigencia'].values[0]}")
-                st.write(f"**Data Limite para Apresentar PC:** {resultado.loc[idx_registro, 'Data Limite para Apresentar PC'].values[0]}")
-                st.info(f"**Prestação de Contas Apresentada em:** {resultado.loc[idx_registro, 'Data de Envio da PC'].values[0]}")
+                st.write(f"**Início Vigência:** {obter_valor(resultado, 'Inicio Vigencia')}")
+                st.write(f"**Fim Vigência:** {obter_valor(resultado, 'Fim Vigencia')}")
+                st.write(f"**Data Limite para Apresentar PC:** {obter_valor(resultado, 'Data Limite para Apresentar PC')}")
+                st.info(f"**Prestação de Contas Apresentada em:** {obter_valor(resultado, 'Data de Envio da PC')}")
 
             elif "📊 Execução Financeira" in menu_blocos:
                 col_c, col_d = st.columns(2)
                 with col_c:
-                    st.write(f"**Valor Global:** R$ {resultado.loc[idx_registro, 'Valor Global'].values[0]}")
-                    st.write(f"**Valor Empenhado:** R$ {resultado.loc[idx_registro, 'Valor Empenhado'].values[0]}")
-                    st.write(f"**Valor Liberado:** R$ {resultado.loc[idx_registro, 'Valor Liberado'].values[0]}")
-                    st.write(f"**Valor de Contrapartida:** R$ {resultado.loc[idx_registro, 'Valor de Contrapartida'].values[0]}")
-                    st.write(f"**Ingresso de R$ (Rendimentos/Contrapartida):** {resultado.loc[idx_registro, 'Ingresso de $'].values[0]}")
+                    st.write(f"**Valor Global:** R$ {obter_valor(resultado, 'Valor Global')}")
+                    st.write(f"**Valor Empenhado:** R$ {obter_valor(resultado, 'Valor Empenhado')}")
+                    st.write(f"**Valor Liberado:** R$ {obter_valor(resultado, 'Valor Liberado')}")
+                    st.write(f"**Valor de Contrapartida:** R$ {obter_valor(resultado, 'Valor de Contrapartida')}")
+                    st.write(f"**Ingresso de R$ (Rendimentos/Contrapartida):** {obter_valor(resultado, 'Ingresso de $')}")
                 with col_d:
-                    st.write(f"**Total em Movimentações:** R$ {resultado.loc[idx_registro, 'Total em Movimentacoes Financeiras'].values[0]}")
-                    st.write(f"**Saldo em Conta:** R$ {resultado.loc[idx_registro, 'Saldo em conta'].values[0]}")
-                    st.write(f"**Vl Devolvido:** R$ {resultado.loc[idx_registro, 'Vl Devolvido'].values[0]}")
-                    st.write(f"**Execução Financeira Conc./Conv.:** {resultado.loc[idx_registro, 'Execucao Financeira Concedente e Convenente'].values[0]}")
-                    st.write(f"**Devolução de Saldo p/ União:** R$ {resultado.loc[idx_registro, 'Devolucao de Saldo p Uniao'].values[0]}")
-                st.warning(f"**Resto a Pagar:** R$ {resultado.loc[idx_registro, 'Resto a Pagar'].values[0]}")
+                    st.write(f"**Total em Movimentações:** R$ {obter_valor(resultado, 'Total em Movimentacoes Financeiras')}")
+                    st.write(f"**Saldo em Conta:** R$ {obter_valor(resultado, 'Saldo em conta')}")
+                    st.write(f"**Vl Devolvido:** R$ {obter_valor(resultado, 'Vl Devolvido')}")
+                    st.write(f"**Execução Financeira Conc./Conv.:** {obter_valor(resultado, 'Execucao Financeira Concedente e Convenente')}")
+                    st.write(f"**Devolução de Saldo p/ União:** R$ {obter_valor(resultado, 'Devolucao de Saldo p Uniao')}")
+                st.warning(f"**Resto a Pagar:** R$ {obter_valor(resultado, 'Resto a Pagar')}")
 
             elif "📑 Prestação de Contas" in menu_blocos:
                 col_e, col_f = st.columns(2)
                 with col_e:
-                    st.write(f"**Dias de Atraso Envio da PC:** {resultado.loc[idx_registro, 'Dias de Atraso Envio da PC'].values[0]}")
-                    st.write(f"**PC Informatizada:** {resultado.loc[idx_registro, 'PC Informatizada'].values[0]}")
-                    st.write(f"**Nota de Risco:** {resultado.loc[idx_registro, 'Nota de Risco'].values[0]}")
-                    st.write(f"**Limite Toler Risco:** {resultado.loc[idx_registro, 'Limite Toler Risco'].values[0]}")
-                    faixa = resultado.loc[idx_registro, 'Faixa de Risco'].values[0]
-                    st.write(f"**Faixa de Risco:** {faixa if not pd.isna(faixa) else 'Não informado'}")
-                    st.write(f"**Grau de Prioridade:** {resultado.loc[idx_registro, 'Grau de Prioridade'].values[0]}")
+                    st.write(f"**Dias de Atraso Envio da PC:** {obter_valor(resultado, 'Dias de Atraso Envio da PC')}")
+                    st.write(f"**PC Informatizada:** {obter_valor(resultado, 'PC Informatizada')}")
+                    st.write(f"**Nota de Risco:** {obter_valor(resultado, 'Nota de Risco')}")
+                    st.write(f"**Limite Toler Risco:** {obter_valor(resultado, 'Limite Toler Risco')}")
+                    st.write(f"**Faixa de Risco:** {obter_valor(resultado, 'Faixa de Risco')}")
+                    st.write(f"**Grau de Prioridade:** {obter_valor(resultado, 'Grau de Prioridade')}")
                 with col_f:
-                    st.write(f"**Relatórios de Execução:** {resultado.loc[idx_registro, 'Relatorios de Execucao'].values[0]}")
-                    st.write(f"**Ação de Monitoramento:** {resultado.loc[idx_registro, 'Acao de Monitoramnto'].values[0]}")
-                    st.write(f"**Parecer Financeiro:** {resultado.loc[idx_registro, 'Parecer Financeiro'].values[0]}")
-                    st.write(f"**Parecer Tec-Mérito:** {resultado.loc[idx_registro, 'Parecer Tec -Merito'].values[0]}")
-                    st.write(f"**Análise de Equipamentos:** {resultado.loc[idx_registro, 'Analise de Equipamentos'].values[0]}")
-                    st.write(f"**Ação de Análise de PC:** {resultado.loc[idx_registro, 'Acao de Analise de PC'].values[0]}")
-                    st.info(f"**Percentual de Evolução da Análise PC:** {resultado.loc[idx_registro, 'Percentual de Evolucao da Analise PC'].values[0]}")
-                    st.write(f"**Pareceres Incluídos na Plataforma:** {resultado.loc[idx_registro, 'Pareceres Incluidos na Plataforma'].values[0]}")
+                    st.write(f"**Relatórios de Execução:** {obter_valor(resultado, 'Relatorios de Execucao')}")
+                    st.write(f"**Ação de Monitoramento:** {obter_valor(resultado, 'Acao de Monitoramnto')}")
+                    st.write(f"**Parecer Financeiro:** {obter_valor(resultado, 'Parecer Financeiro')}")
+                    st.write(f"**Parecer Tec-Mérito:** {obter_valor(resultado, 'Parecer Tec -Merito')}")
+                    st.write(f"**Análise de Equipamentos:** {obter_valor(resultado, 'Analise de Equipamentos')}")
+                    st.write(f"**Ação de Análise de PC:** {obter_valor(resultado, 'Acao de Analise de PC')}")
+                    st.info(f"**Percentual de Evolução da Análise PC:** {obter_valor(resultado, 'Percentual de Evolucao da Analise PC')}")
+                    st.write(f"**Pareceres Incluídos na Plataforma:** {obter_valor(resultado, 'Pareceres Incluidos na Plataforma')}")
             elif "📝 Monitoramento" in menu_blocos:
                 col_g, col_h = st.columns(2)
                 with col_g:
-                    st.write(f"**Situação do Convênio:** {resultado.loc[idx_registro, 'Status de Execucao'].values[0]}")
-                    st.write(f"**Percentual de Evolução da Execução:** {resultado.loc[idx_registro, 'Percental Evolucao da Execucao'].values[0]}")
-                    st.write(f"**Execução Física:** {resultado.loc[idx_registro, 'Execução Física'].values[0]}")
+                    st.write(f"**Situação do Convênio:** {obter_valor(resultado, 'Status de Execucao')}")
+                    st.write(f"**Percentual de Evolução da Execução:** {obter_valor(resultado, 'Percental Evolucao da Execucao')}")
+                    st.write(f"**Execução Física:** {obter_valor(resultado, 'Execução Física')}")
                 with col_h:
-                    st.write(f"**Técnico / Analista:** {resultado.loc[idx_registro, 'Tecnico / Analista'].values[0]}")
-                    st.write(f"**Data de Vínculo Fiscal:** {resultado.loc[idx_registro, 'Data de Vinculo Fiscal'].values[0]}")
+                    st.write(f"**Técnico / Analista:** {obter_valor(resultado, 'Tecnico / Analista')}")
+                    st.write(f"**Data de Vínculo Fiscal:** {obter_valor(resultado, 'Data de Vinculo Fiscal')}")
 
             elif "⚠️ Alertas" in menu_blocos:
-                st.error(f"⚠️ **ALERTA de Execução Financeira:** {resultado.loc[idx_registro, 'ALERTA de Execucao Financeira'].values[0]}")
-                st.error(f"⚠️ **ALERTA Sem Desembolso:** {resultado.loc[idx_registro, 'ALERTA Sem Desembolso'].values[0]}")
-                st.error(f"⚠️ **ALERTA Sem Pgt + 150 Dias:** {resultado.loc[idx_registro, 'ALERTA Sem Pgt + 150 Dias'].values[0]}")
-                st.write(f"**Acórdão TCU1203:** {resultado.loc[idx_registro, 'Acordao TCU1203'].values[0]}")
-                st.write(f"**Grau de Prioridade:** {resultado.loc[idx_registro, 'Grau de Prioridade'].values[0]}")
+                st.error(f"⚠️ **ALERTA de Execução Financeira:** {obter_valor(resultado, 'ALERTA de Execucao Financeira')}")
+                st.error(f"⚠️ **ALERTA Sem Desembolso:** {obter_valor(resultado, 'ALERTA Sem Desembolso')}")
+                st.error(f"⚠️ **ALERTA Sem Pgt + 150 Dias:** {obter_valor(resultado, 'ALERTA Sem Pgt + 150 Dias')}")
+                st.write(f"**Acórdão TCU1203:** {obter_valor(resultado, 'Acordao TCU1203')}")
+                st.write(f"**Grau de Prioridade:** {obter_valor(resultado, 'Grau de Prioridade')}")
 
             elif "🗒️ Anotações e OBS" in menu_blocos:
                 st.text_area(
                     "🗒️ Observações registradas para este convênio:",
-                    value=str(resultado.loc[idx_registro, 'ANOTACOES OBS'].values[0]).strip(),
+                    value=str(obter_valor(resultado, 'ANOTACOES OBS', padrao="")).strip(),
                     height=250,
                     disabled=True
                 )
+
+            # Diagnóstico discreto das colunas reais do CSV (ajuda caso alguma coluna mude de nome)
+            with st.sidebar.expander("🛠️ Conferir Colunas do CSV"):
+                st.write(list(df.columns))
 
             # --- RODAPÉ DISCRETO PADRONIZADO ---
             st.markdown("---")
