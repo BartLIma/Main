@@ -475,7 +475,7 @@ if st.session_state["acesso_liberado"]:
                     if saldo_empenho > 0.01:
                         st.error(f"🚨 **Alerta de Saldo em Empenho:** Convênio não está em execução, mas possui saldo em empenho/RP de **{fmt_brl(saldo_empenho)}**.")
 
-                    2B. Alerta de Saldo em Conta diferente de zero (positivo ou negativo)
+                    # 2B. Alerta de Saldo em Conta diferente de zero (positivo ou negativo)
                     if abs(saldo_conta) > 0.01:
                         if saldo_conta > 0:
                             st.error(f"💰 **Alerta de Saldo em Conta (Diferente de Zero):** Convênio não está em execução e apresenta saldo positivo de **{fmt_brl(saldo_conta)}** pendente de devolução/regularização.")
