@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 import unicodedata
 from io import BytesIO
-
+from datetime import datetime
 # Senha fixa
 senha_correta = "ditre123"
 
@@ -91,7 +91,29 @@ if st.session_state["acesso_liberado"]:
                 return padrao
             return val
         return f"[Coluna '{nome_coluna}' não encontrada]"
+        
+    def converter_percentual(valor):
+        """Converte strings como '75,5%' ou números em float de 0.0 a 1.0 para st.progress."""
+        if valor is None or str(valor).strip() in ["", "Não informado", "nan", "None"]:
+            return 0.0
+        s = str(valor).replace("%", "").replace(",", ".").strip()
+        try:
+            num = float(s)
+            if num > 1.0:
+                num = num / 100.0
+            return max(0.0, min(1.0, num))
+        except Exception:
+            return 0.0
 
+    def converter_data(valor):
+        """Converte datas no formato DD/MM/AAAA ou AAAA-MM-DD."""
+        s = str(valor).strip()
+        for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y"):
+            try:
+                return datetime.strptime(s[:10], fmt)
+            except Exception:
+                continue
+        return None
     st.title("🔍 Consulta de Convênios (Conrepass)")
 
     col_sel, _ = st.columns(2)
@@ -146,10 +168,57 @@ if st.session_state["acesso_liberado"]:
                 st.info(f"**Objeto:** {obter_valor(resultado, 'Objeto')}")
 
             elif "📅 Vigência / Datas" in menu_blocos:
-                st.write(f"**Início Vigência:** {obter_valor(resultado, 'Inicio Vigencia')}")
-                st.write(f"**Fim Vigência:** {obter_valor(resultado, 'Fim Vigencia')}")
-                st.write(f"**Data Limite para Apresentar PC:** {obter_valor(resultado, 'Data Limite para Apresentar PC')}")
-                st.info(f"**Prestação de Contas Apresentada em:** {obter_valor(resultado, 'Data de Envio da PC')}")
+                inicio_str = obter_valor(resultado, 'Inicio Vigencia')
+                fim_str = obter_valor(resultado, 'Fim Vigencia')
+                limite_pc_str = obter_valor(resultado, 'Data Limite para Apresentar PC')
+                envio_pc_str = obter_valor(resultado, 'Data de Envio da PC')
+
+                col_v1, col_v2 = st.columns(2)
+                with col_v1:
+                    st.write(f"**Início Vigência:** {inicio_str}")
+                    st.write(f"**Fim Vigência:** {fim_str}")
+                with col_v2:
+                    st.write(f"**Data Limite para Apresentar PC:** {limite_pc_str}")
+                    st.write(f"**Prestação de Contas Apresentada em:** {envio_pc_str}")
+
+                dt_ini = converter_data(inicio_str)
+                dt_fim = converter_data(fim_str)
+                dt_lim = converter_data(limite_pc_str)
+                dt_env = converter_data(envio_pc_str)
+                hoje = datetime.now()
+
+                st.markdown("---")
+                if dt_ini and dt_fim and dt_fim > dt_ini:
+                    total_dias_vig = (dt_fim - dt_ini).days
+                    dias_passados = (hoje - dt_ini).days
+                    perc_vig = max(0.0, min(1.0, dias_passados / total_dias_vig))
+                    dias_restantes_vig = (dt_fim - hoje).days
+
+                    st.write(f"**Linha do Tempo da Vigência:** {perc_vig * 100:.1f}% decorrida")
+                    st.progress(perc_vig)
+
+                    if dt_env:
+                        if dt_env < dt_fim:
+                            st.success(f"✅ **Apresentação Antecipada:** A PC foi enviada {(dt_fim - dt_env).days} dias antes do término da vigência!")
+                        else:
+                            st.info(f"📩 **PC Enviada:** Apresentada em {envio_pc_str}.")
+                    elif dias_restantes_vig >= 0:
+                        st.info(f"⏳ **Em Vigência:** Restam **{dias_restantes_vig} dias** para o término da execução.")
+                    else:
+                        st.warning("⚠️ **Vigência Encerrada:** Convênio em fase de Prestação de Contas (prazo de 60 dias).")
+                        if dt_lim and dt_lim > dt_fim:
+                            total_prazo_pc = (dt_lim - dt_fim).days
+                            dias_apos_fim = (hoje - dt_fim).days
+                            perc_pc_prazo = max(0.0, min(1.0, dias_apos_fim / total_prazo_pc))
+                            dias_restantes_pc = (dt_lim - hoje).days
+
+                            st.write(f"**Decurso do Prazo para Entrega da PC (60 dias):** {perc_pc_prazo * 100:.1f}%")
+                            st.progress(perc_pc_prazo)
+                            if dias_restantes_pc >= 0:
+                                st.warning(f"⏰ Restam **{dias_restantes_pc} dias** para a data limite de entrega da PC ({limite_pc_str}).")
+                            else:
+                                st.error(f"🚨 **Prazo Expirado:** Atraso de **{abs(dias_restantes_pc)} dias** na entrega da PC!")
+
 
             elif "📊 Execução Financeira" in menu_blocos:
                 col_c, col_d = st.columns(2)
@@ -167,34 +236,63 @@ if st.session_state["acesso_liberado"]:
                     st.write(f"**Devolução de Saldo p/ União:** R$ {obter_valor(resultado, 'Devolucao de Saldo p Uniao')}")
                 st.warning(f"**Resto a Pagar:** R$ {obter_valor(resultado, 'Resto a Pagar')}")
 
-            elif "📑 Prestação de Contas" in menu_blocos:
-                col_e, col_f = st.columns(2)
-                with col_e:
-                    st.write(f"**Dias de Atraso Envio da PC:** {obter_valor(resultado, 'Dias de Atraso Envio da PC')}")
-                    st.write(f"**PC Informatizada:** {obter_valor(resultado, 'PC Informatizada')}")
-                    st.write(f"**Nota de Risco:** {obter_valor(resultado, 'Nota de Risco')}")
-                    st.write(f"**Limite Toler Risco:** {obter_valor(resultado, 'Limite Toler Risco')}")
-                    st.write(f"**Faixa de Risco:** {obter_valor(resultado, 'Faixa de Risco')}")
-                    st.write(f"**Grau de Prioridade:** {obter_valor(resultado, 'Grau de Prioridade')}")
-                with col_f:
-                    st.write(f"**Relatórios de Execução:** {obter_valor(resultado, 'Relatorios de Execucao')}")
-                    st.write(f"**Ação de Monitoramento:** {obter_valor(resultado, 'Acao de Monitoramnto')}")
-                    st.write(f"**Parecer Financeiro:** {obter_valor(resultado, 'Parecer Financeiro')}")
-                    st.write(f"**Parecer Tec-Mérito:** {obter_valor(resultado, 'Parecer Tec -Merito')}")
-                    st.write(f"**Análise de Equipamentos:** {obter_valor(resultado, 'Analise de Equipamentos')}")
-                    st.write(f"**Ação de Análise de PC:** {obter_valor(resultado, 'Acao de Analise de PC')}")
-                    st.info(f"**Percentual de Evolução da Análise PC:** {obter_valor(resultado, 'Percentual de Evolucao da Analise PC')}")
-                    st.write(f"**Pareceres Incluídos na Plataforma:** {obter_valor(resultado, 'Pareceres Incluidos na Plataforma')}")
+                    analise_pc_str = obter_valor(resultado, 'Percentual de Evolucao da Analise PC')
+                    dias_apos_envio_str = obter_valor(resultado, 'Dias apos Envio da PC')
+                    perc_analise = converter_percentual(analise_pc_str)
+
+                    st.write(f"**Percentual de Evolução da Análise PC:** {analise_pc_str}")
+                    st.progress(perc_analise)
+
+                    # Alerta de eficiência da análise com base nos dias após o envio
+                    try:
+                        dias_espera = float(str(dias_apos_envio_str).replace(",", "."))
+                        if dias_espera > 90 and perc_analise < 0.50:
+                            st.error(f"🐢 **Alerta de Eficiência:** PC enviada há **{int(dias_espera)} dias** com apenas **{perc_analise*100:.0f}%** da análise concluída.")
+                        elif dias_espera > 0:
+                            st.info(f"⏱️ Tempo decorrido desde o envio da PC: **{int(dias_espera)} dias**.")
+                    except Exception:
+                        pass
+                    
             elif "📝 Monitoramento" in menu_blocos:
+                situacao_exec = str(obter_valor(resultado, 'Status de Execucao'))
+                evol_exec_str = obter_valor(resultado, 'Percental Evolucao da Execucao')
+                exec_fisica_str = obter_valor(resultado, 'Execução Física')
+                analise_pc_str = obter_valor(resultado, 'Percentual de Evolucao da Analise PC')
+
+                perc_exec = converter_percentual(evol_exec_str)
+                perc_fisica = converter_percentual(exec_fisica_str)
+                perc_analise = converter_percentual(analise_pc_str)
+
                 col_g, col_h = st.columns(2)
                 with col_g:
-                    st.write(f"**Situação do Convênio:** {obter_valor(resultado, 'Status de Execucao')}")
-                    st.write(f"**Percentual de Evolução da Execução:** {obter_valor(resultado, 'Percental Evolucao da Execucao')}")
-                    st.write(f"**Execução Física:** {obter_valor(resultado, 'Execução Física')}")
-                    st.write(f"**Percentual de Evolução da Análise PC:** {obter_valor(resultado, 'Percentual de Evolucao da Analise PC')}")
+                    st.write(f"**Situação do Convênio:** {situacao_exec}")
                 with col_h:
                     st.write(f"**Técnico / Analista:** {obter_valor(resultado, 'Tecnico / Analista')}")
                     st.write(f"**Data de Vínculo Fiscal:** {obter_valor(resultado, 'Data de Vinculo Fiscal')}")
+
+                st.markdown("---")
+                col_p1, col_p2, col_p3 = st.columns(3)
+                with col_p1:
+                    st.write(f"**Evolução da Execução:** {evol_exec_str}")
+                    st.progress(perc_exec)
+                with col_p2:
+                    st.write(f"**Execução Física:** {exec_fisica_str}")
+                    st.progress(perc_fisica)
+                with col_p3:
+                    st.write(f"**Evolução Análise PC:** {analise_pc_str}")
+                    st.progress(perc_analise)
+
+                # Comparativo inteligente: Execução vs. Tempo de Vigência (apenas se estiver em execução)
+                if "execu" in situacao_exec.lower():
+                    dt_ini = converter_data(obter_valor(resultado, 'Inicio Vigencia'))
+                    dt_fim = converter_data(obter_valor(resultado, 'Fim Vigencia'))
+                    if dt_ini and dt_fim and dt_fim > dt_ini:
+                        perc_tempo = max(0.0, min(1.0, (datetime.now() - dt_ini).days / (dt_fim - dt_ini).days))
+                        if perc_tempo - perc_exec > 0.25:
+                            st.warning(f"⚠️ **Atenção ao Ritmo:** Já decorreram **{perc_tempo*100:.0f}%** da vigência, mas a execução está em **{perc_exec*100:.0f}%**.")
+                        else:
+                            st.success(f"✅ **Ritmo Adequado:** Execução ({perc_exec*100:.0f}%) compatível com o tempo decorrido ({perc_tempo*100:.0f}%).")
+
 
             elif "⚠️ Alertas" in menu_blocos:
                 st.error(f"⚠️ **ALERTA de Execução Financeira:** {obter_valor(resultado, 'ALERTA de Execucao Financeira')}")
