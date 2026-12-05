@@ -480,7 +480,7 @@ if st.session_state["acesso_liberado"]:
                         #if saldo_conta > 0:
                            # st.error(f"💰 **Alerta de Saldo em Conta (Diferente de Zero):** Convênio não está em execução e apresenta saldo positivo de **{fmt_brl(saldo_conta)}** pendente de devolução/regularização.")
                         #else:
-                            st.error(f"🚨 **Alerta de Saldo Negativo em Conta:** Convênio não está em execução e registra saldo negativo de **{fmt_brl(saldo_conta)}**.")
+                           # st.error(f"🚨 **Alerta de Saldo Negativo em Conta:** Convênio não está em execução e registra saldo negativo de **{fmt_brl(saldo_conta)}**.")
 
                     # 2C. Cálculo de Inconformidade no Saldo:
                     # (Desembolso + Ingresso de Contrapartida + Rendimentos - Valor Movimentado - Devolvido a União) - (Devolvido União + Devolvido Convenente) > 0
