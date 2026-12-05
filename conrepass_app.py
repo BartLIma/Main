@@ -246,7 +246,6 @@ if st.session_state["acesso_liberado"]:
                     st.write(f"**Grau de Prioridade:** {obter_valor(resultado, 'Grau de Prioridade')}")
                 with col_f:
                     st.write(f"**Relatórios de Execução:** {obter_valor(resultado, 'Relatorios de Execucao')}")
-                    st.write(f"**Ação de Monitoramento:** {obter_valor(resultado, 'Acao de Monitoramnto')}")
                     st.write(f"**Parecer Financeiro:** {obter_valor(resultado, 'Parecer Financeiro')}")
                     st.write(f"**Parecer Tec-Mérito:** {obter_valor(resultado, 'Parecer Tec -Merito')}")
                     st.write(f"**Análise de Equipamentos:** {obter_valor(resultado, 'Analise de Equipamentos')}")
