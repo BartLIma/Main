@@ -322,7 +322,7 @@ if st.session_state["acesso_liberado"]:
                     st.write(f"**Situação:** {obter_valor(resultado, 'Situacao')}")
                 st.info(f"**Objeto:** {obter_valor(resultado, 'Objeto')}")
 # --- FIM DA PARTE 2 ---
-            elif "📅 Vigência / Datas" in menu_blocos:
+                        elif "📅 Vigência / Datas" in menu_blocos:
                 inicio_str = obter_valor(resultado, 'Inicio Vigencia')
                 fim_str = obter_valor(resultado, 'Fim Vigencia')
                 limite_pc_str = obter_valor(resultado, 'Data Limite para Apresentar PC')
@@ -379,7 +379,6 @@ if st.session_state["acesso_liberado"]:
                                 st.write(f"**Prazo Restante para Entrega da PC:** {perc_pc_restante:.1f}% ({dias_restantes_pc} dias restantes)")
                                 barra_progresso_colorida(perc_pc_restante, cor_pc, f"{perc_pc_restante:.1f}% restante")
                                 st.warning(f"⏰ Restam **{dias_restantes_pc} dias** para a data limite de entrega da PC ({limite_pc_str}).")
-
 # --- FIM DO BLOCO 1 ---       
             elif "📊 Execução Financeira" in menu_blocos:
                 val_global_str = obter_valor(resultado, 'Valor Global')
