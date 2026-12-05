@@ -380,10 +380,6 @@ if st.session_state["acesso_liberado"]:
                                 barra_progresso_colorida(perc_pc_restante, cor_pc, f"{perc_pc_restante:.1f}% restante")
                                 st.warning(f"⏰ Restam **{dias_restantes_pc} dias** para a data limite de entrega da PC ({limite_pc_str}).")
 
---- FIM DA PARTE 4 ---
-
-
-           
 # --- FIM DO BLOCO 1 ---       
             elif "📊 Execução Financeira" in menu_blocos:
                 val_global_str = obter_valor(resultado, 'Valor Global')
