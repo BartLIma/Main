@@ -74,6 +74,16 @@ if st.session_state["acesso_liberado"]:
             except Exception:
                 continue
         return None
+    def barra_progresso_colorida(percentual_0_a_100, cor_hex, texto_interno=""):
+        largura = max(0.0, min(100.0, float(percentual_0_a_100)))
+        html = f"""
+        <div style="width: 100%; background-color: #e9ecef; border-radius: 8px; height: 22px; overflow: hidden; margin-bottom: 10px;">
+            <div style="width: {largura}%; background-color: {cor_hex}; height: 100%; text-align: center; color: white; font-weight: bold; font-size: 12px; line-height: 22px; transition: width 0.4s ease;">
+                {texto_interno}
+            </div>
+        </div>
+        """
+        st.markdown(html, unsafe_allow_html=True)
 
     # CARREGAMENTO TRI-SEGURO ATUALIZADO
     try:
