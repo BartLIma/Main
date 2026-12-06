@@ -150,6 +150,8 @@ if st.session_state["acesso_liberado"]:
         situacao_geral = str(obter_valor(linha_df, 'Situacao', padrao=""))
         status_exec = str(obter_valor(linha_df, 'Status de Execucao', padrao=""))
         em_exec = ("em execu" in normalizar_texto(status_exec)) or ("em execu" in normalizar_texto(situacao_geral))
+        
+        val_empenhado = converter_moeda(obter_valor(linha_df, 'Valor Empenhado'))
 
         val_liberado = converter_moeda(obter_valor(linha_df, 'Valor Liberado'))
         val_ingresso = converter_moeda(obter_valor(linha_df, 'Ingresso de $'))
@@ -271,7 +273,8 @@ if st.session_state["acesso_liberado"]:
                     """,
                     unsafe_allow_html=True
                 )
-        # --- SEMÁFORO 5: COMPATIBILIDADE DOCUMENTAL VS. EXECUÇÃO FINANCEIRA (REGRA EXCEL) ---
+                # --- LINHA INFERIOR DE DIAGNÓSTICO (SEMÁFOROS 5 E 6 LADO A LADO) ---
+        # SEMÁFORO 5: COMPATIBILIDADE DOCUMENTAL VS. EXECUÇÃO FINANCEIRA
         perc_evol_exec = converter_percentual(obter_valor(linha_df, 'Percental Evolucao da Execucao')) * 100
 
         if val_liberado <= 0.0:
@@ -297,20 +300,55 @@ if st.session_state["acesso_liberado"]:
 
             s5_detalhe = (
                 f"Evolução/Docs: {perc_evol_exec:.1f}% | "
-                f"Movimentado/Desembolso: {perc_mov_desemb:.1f}% | "
-                f"Diferença: {dif_doc_fin:+.1f} p.p."
+                f"Movimentado/Desemb.: {perc_mov_desemb:.1f}% ({dif_doc_fin:+.1f} p.p.)"
             )
 
-        st.markdown(
-            f"""
-            <div style="background-color: {s5_bg}; border-left: 6px solid {s5_cor}; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px;">
-                <div style="color: {s5_cor}; font-weight: 800; font-size: 13px; letter-spacing: 0.3px;">{s5_icone} {s5_titulo}</div>
-                <div style="color: #212529; font-size: 12px; margin-top: 3px; font-weight: 500;">{s5_detalhe}</div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        # SEMÁFORO 6: APROVEITAMENTO DO CRÉDITO ORÇAMENTÁRIO (DESEMBOLSO / EMPENHADO)
+        if val_empenhado <= 0.0:
+            s6_cor, s6_bg, s6_icone = "#155724", "#d4edda", "✅"
+            s6_titulo = "ORÇAMENTO EXECUTADO"
+            s6_detalhe = "Sem saldo pendente de empenho (Empenhado = R$ 0,00)"
+        elif val_liberado <= 0.0:
+            s6_cor, s6_bg, s6_icone = "#495057", "#e9ecef", "⚪"
+            s6_titulo = "SEM APROVEITAMENTO ORÇAMENTO"
+            s6_detalhe = f"Empenhado: {fmt_brl(val_empenhado)} | Desembolso: R$ 0,00"
+        else:
+            ratio_orc = val_liberado / val_empenhado
+            perc_orc = ratio_orc * 100
 
+            if ratio_orc >= 0.90:
+                s6_cor, s6_bg, s6_icone = "#155724", "#d4edda", "🟢"
+                s6_titulo = "ORÇAMENTO APROVEITAMENTO ELEVADO"
+            elif ratio_orc >= 0.75:
+                s6_cor, s6_bg, s6_icone = "#856404", "#fff3cd", "🟡"
+                s6_titulo = "ORÇAMENTO APROVEITAMENTO RELEVANTE"
+            elif ratio_orc >= 0.50:
+                s6_cor, s6_bg, s6_icone = "#856404", "#ffe5d0", "🟠"
+                s6_titulo = "ORÇAMENTO APROVEITAMENTO BAIXO"
+            else:
+                s6_cor, s6_bg, s6_icone = "#721c24", "#f8d7da", "🔴"
+                s6_titulo = "ORÇAMENTO APROVEITAMENTO MUITO BAIXO"
+
+            s6_detalhe = (
+                f"Aproveitamento: {perc_orc:.1f}% "
+                f"({fmt_brl(val_liberado)} de {fmt_brl(val_empenhado)})"
+            )
+
+        col_s5, col_s6 = st.columns(2)
+        for col_inf, cor, bg, icone, titulo, detalhe in [
+            (col_s5, s5_cor, s5_bg, s5_icone, s5_titulo, s5_detalhe),
+            (col_s6, s6_cor, s6_bg, s6_icone, s6_titulo, s6_detalhe),
+        ]:
+            with col_inf:
+                st.markdown(
+                    f"""
+                    <div style="background-color: {bg}; border-left: 6px solid {cor}; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; min-height: 76px;">
+                        <div style="color: {cor}; font-weight: 800; font-size: 13px; letter-spacing: 0.3px;">{icone} {titulo}</div>
+                        <div style="color: #212529; font-size: 12px; margin-top: 3px; font-weight: 500;">{detalhe}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
     st.title("🔍 Consulta de Convênios (Conrepass)")
 
     col_sel, _ = st.columns(2)
