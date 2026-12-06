@@ -166,20 +166,26 @@ if st.session_state["acesso_liberado"]:
         dt_env = converter_data(obter_valor(linha_df, 'Data de Envio da PC'))
         hoje = datetime.now()
 
-        # SEMÁFORO 1: CONCILIAÇÃO FINANCEIRA & DEVOLUÇÃO PARA UNIÃO
-        inconformidade = (val_liberado + val_ingresso - val_movimentado - dev_uniao) - vl_devolvido
-        if inconformidade > 0.01:
-            s1_cor, s1_bg, s1_icone = "#721c24", "#f8d7da", "🔴"
-            s1_titulo = "INCONFORMIDADE FINANCEIRA"
-            s1_detalhe = f"Não devolveu {fmt_brl(inconformidade)}"
-        elif dev_uniao > 0.01:
-            s1_cor, s1_bg, s1_icone = "#155724", "#d4edda", "🟢"
-            s1_titulo = "DEVOLUÇÃO PARA UNIÃO"
-            s1_detalhe = f"Devolvido: {fmt_brl(dev_uniao)}"
+               # SEMÁFORO 1: CONCILIAÇÃO FINANCEIRA & DEVOLUÇÃO PARA UNIÃO
+        if em_exec:
+            s1_cor, s1_bg, s1_icone = "#004085", "#cce5ff", "🔵"
+            s1_titulo = "EM EXECUÇÃO FINANCEIRA"
+            s1_detalhe = f"Saldo em conta: {fmt_brl(saldo_conta)}"
         else:
-            s1_cor, s1_bg, s1_icone = "#155724", "#d4edda", "🟢"
-            s1_titulo = "CONCILIAÇÃO REGULAR"
-            s1_detalhe = "Sem pendência de devolução"
+            inconformidade = (val_liberado + val_ingresso - val_movimentado - dev_uniao) - vl_devolvido
+            if inconformidade > 0.01:
+                s1_cor, s1_bg, s1_icone = "#721c24", "#f8d7da", "🔴"
+                s1_titulo = "INCONFORMIDADE FINANCEIRA"
+                s1_detalhe = f"Não devolveu {fmt_brl(inconformidade)}"
+            elif dev_uniao > 0.01:
+                s1_cor, s1_bg, s1_icone = "#155724", "#d4edda", "🟢"
+                s1_titulo = "DEVOLUÇÃO PARA UNIÃO"
+                s1_detalhe = f"Devolvido: {fmt_brl(dev_uniao)}"
+            else:
+                s1_cor, s1_bg, s1_icone = "#155724", "#d4edda", "🟢"
+                s1_titulo = "CONCILIAÇÃO REGULAR"
+                s1_detalhe = "Sem pendência de devolução"
+
 
 
         # SEMÁFORO 2: VIGÊNCIA & EXECUÇÃO
