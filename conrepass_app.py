@@ -271,6 +271,45 @@ if st.session_state["acesso_liberado"]:
                     """,
                     unsafe_allow_html=True
                 )
+        # --- SEMÁFORO 5: COMPATIBILIDADE DOCUMENTAL VS. EXECUÇÃO FINANCEIRA (REGRA EXCEL) ---
+        perc_evol_exec = converter_percentual(obter_valor(linha_df, 'Percental Evolucao da Execucao')) * 100
+
+        if val_liberado <= 0.0:
+            s5_cor, s5_bg, s5_icone = "#495057", "#e9ecef", "⚪"
+            s5_titulo = "DESEMBOLSO ZERO — VERIFICAR PROC. DE EXECUÇÃO"
+            s5_detalhe = "Nenhum recurso liberado registrado até o momento."
+        else:
+            perc_mov_desemb = (val_movimentado / val_liberado) * 100
+            dif_doc_fin = perc_evol_exec - perc_mov_desemb
+
+            if dif_doc_fin <= -30:
+                s5_cor, s5_bg, s5_icone = "#721c24", "#f8d7da", "🔴"
+                s5_titulo = "SEM DOCS. QUE COMPROVEM A EXECUÇÃO REALIZADA"
+            elif dif_doc_fin <= -10:
+                s5_cor, s5_bg, s5_icone = "#856404", "#ffe5d0", "🟠"
+                s5_titulo = "DOCS. INSUFICIENTES PARA A EXEC. INFORMADA"
+            elif dif_doc_fin <= 10:
+                s5_cor, s5_bg, s5_icone = "#155724", "#d4edda", "🟢"
+                s5_titulo = "DOCUMENTAÇÃO COMPATÍVEL COM A EXECUÇÃO"
+            else:
+                s5_cor, s5_bg, s5_icone = "#004085", "#cce5ff", "🔵"
+                s5_titulo = "DOCUMENTAÇÃO SUPERIOR À EXEC. FINANCEIRA"
+
+            s5_detalhe = (
+                f"Evolução/Docs: {perc_evol_exec:.1f}% | "
+                f"Movimentado/Desembolso: {perc_mov_desemb:.1f}% | "
+                f"Diferença: {dif_doc_fin:+.1f} p.p."
+            )
+
+        st.markdown(
+            f"""
+            <div style="background-color: {s5_bg}; border-left: 6px solid {s5_cor}; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px;">
+                <div style="color: {s5_cor}; font-weight: 800; font-size: 13px; letter-spacing: 0.3px;">{s5_icone} {s5_titulo}</div>
+                <div style="color: #212529; font-size: 12px; margin-top: 3px; font-weight: 500;">{s5_detalhe}</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     st.title("🔍 Consulta de Convênios (Conrepass)")
 
