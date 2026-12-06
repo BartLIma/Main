@@ -273,78 +273,137 @@ if st.session_state["acesso_liberado"]:
                     """,
                     unsafe_allow_html=True
                 )
-                # --- LINHA INFERIOR DE DIAGNÓSTICO (SEMÁFOROS 5 E 6 LADO A LADO) ---
-        # SEMÁFORO 5: COMPATIBILIDADE DOCUMENTAL VS. EXECUÇÃO FINANCEIRA
+                       # --- LINHA INFERIOR DE DIAGNÓSTICO (4 CARTÕES ALINHADOS COM A LINHA SUPERIOR) ---
         perc_evol_exec = converter_percentual(obter_valor(linha_df, 'Percental Evolucao da Execucao')) * 100
 
+        # SEMÁFORO 5: COMPATIBILIDADE DOCUMENTAL VS. EXECUÇÃO FINANCEIRA
         if val_liberado <= 0.0:
             s5_cor, s5_bg, s5_icone = "#495057", "#e9ecef", "⚪"
-            s5_titulo = "DESEMBOLSO ZERO — VERIFICAR PROC. DE EXECUÇÃO"
-            s5_detalhe = "Nenhum recurso liberado registrado até o momento."
+            s5_titulo = "DESEMBOLSO ZERO"
+            s5_detalhe = "Verificar proc. de execução"
         else:
             perc_mov_desemb = (val_movimentado / val_liberado) * 100
             dif_doc_fin = perc_evol_exec - perc_mov_desemb
 
             if dif_doc_fin <= -30:
                 s5_cor, s5_bg, s5_icone = "#721c24", "#f8d7da", "🔴"
-                s5_titulo = "SEM DOCS. QUE COMPROVEM A EXECUÇÃO REALIZADA"
+                s5_titulo = "SEM DOCS. COMPROBATÓRIOS"
             elif dif_doc_fin <= -10:
                 s5_cor, s5_bg, s5_icone = "#856404", "#ffe5d0", "🟠"
-                s5_titulo = "DOCS. INSUFICIENTES PARA A EXEC. INFORMADA"
+                s5_titulo = "DOCS. INSUFICIENTES"
             elif dif_doc_fin <= 10:
                 s5_cor, s5_bg, s5_icone = "#155724", "#d4edda", "🟢"
-                s5_titulo = "DOCUMENTAÇÃO COMPATÍVEL COM A EXECUÇÃO"
+                s5_titulo = "DOCS. COMPATÍVEIS"
             else:
                 s5_cor, s5_bg, s5_icone = "#004085", "#cce5ff", "🔵"
-                s5_titulo = "DOCUMENTAÇÃO SUPERIOR À EXEC. FINANCEIRA"
+                s5_titulo = "DOCS. SUPERIORES AO FIN."
 
-            s5_detalhe = (
-                f"Evolução/Docs: {perc_evol_exec:.1f}% | "
-                f"Movimentado/Desemb.: {perc_mov_desemb:.1f}% ({dif_doc_fin:+.1f} p.p.)"
-            )
+            s5_detalhe = f"Docs: {perc_evol_exec:.0f}% vs Fin: {perc_mov_desemb:.0f}% ({dif_doc_fin:+.0f} p.p.)"
 
         # SEMÁFORO 6: APROVEITAMENTO DO CRÉDITO ORÇAMENTÁRIO (DESEMBOLSO / EMPENHADO)
         if val_empenhado <= 0.0:
             s6_cor, s6_bg, s6_icone = "#155724", "#d4edda", "✅"
             s6_titulo = "ORÇAMENTO EXECUTADO"
-            s6_detalhe = "Sem saldo pendente de empenho (Empenhado = R$ 0,00)"
+            s6_detalhe = "Empenhado zerado (R$ 0,00)"
         elif val_liberado <= 0.0:
             s6_cor, s6_bg, s6_icone = "#495057", "#e9ecef", "⚪"
-            s6_titulo = "SEM APROVEITAMENTO ORÇAMENTO"
-            s6_detalhe = f"Empenhado: {fmt_brl(val_empenhado)} | Desembolso: R$ 0,00"
+            s6_titulo = "SEM APROVEIT. ORÇAMENTO"
+            s6_detalhe = f"Empenhado: {fmt_brl(val_empenhado)}"
         else:
             ratio_orc = val_liberado / val_empenhado
-            perc_orc = ratio_orc * 100
-
             if ratio_orc >= 0.90:
                 s6_cor, s6_bg, s6_icone = "#155724", "#d4edda", "🟢"
-                s6_titulo = "ORÇAMENTO APROVEITAMENTO ELEVADO"
+                s6_titulo = "APROVEIT. ELEVADO"
             elif ratio_orc >= 0.75:
                 s6_cor, s6_bg, s6_icone = "#856404", "#fff3cd", "🟡"
-                s6_titulo = "ORÇAMENTO APROVEITAMENTO RELEVANTE"
+                s6_titulo = "APROVEIT. RELEVANTE"
             elif ratio_orc >= 0.50:
                 s6_cor, s6_bg, s6_icone = "#856404", "#ffe5d0", "🟠"
-                s6_titulo = "ORÇAMENTO APROVEITAMENTO BAIXO"
+                s6_titulo = "APROVEIT. BAIXO"
             else:
                 s6_cor, s6_bg, s6_icone = "#721c24", "#f8d7da", "🔴"
-                s6_titulo = "ORÇAMENTO APROVEITAMENTO MUITO BAIXO"
+                s6_titulo = "APROVEIT. MUITO BAIXO"
 
-            s6_detalhe = (
-                f"Aproveitamento: {perc_orc:.1f}% "
-                f"({fmt_brl(val_liberado)} de {fmt_brl(val_empenhado)})"
-            )
+            s6_detalhe = f"Liberado/Emp.: {ratio_orc*100:.1f}%"
 
-        col_s5, col_s6 = st.columns(2)
-        for col_inf, cor, bg, icone, titulo, detalhe in [
-            (col_s5, s5_cor, s5_bg, s5_icone, s5_titulo, s5_detalhe),
-            (col_s6, s6_cor, s6_bg, s6_icone, s6_titulo, s6_detalhe),
-        ]:
+        # SEMÁFORO 7: ESTÁGIO DA EXECUÇÃO FINANCEIRA (MOVIMENTADO / DESEMBOLSO)
+        if val_liberado <= 0.0:
+            s7_cor, s7_bg, s7_icone = "#495057", "#e9ecef", "⚪"
+            s7_titulo = "SEM DESEMBOLSO"
+            s7_detalhe = "Aguardando liberação"
+        elif val_movimentado <= 0.0:
+            s7_cor, s7_bg, s7_icone = "#721c24", "#f8d7da", "🔴"
+            s7_titulo = "EXEC. NÃO INICIADA"
+            s7_detalhe = "0,0% movimentado"
+        else:
+            ratio_mov = val_movimentado / val_liberado
+            if ratio_mov <= 0.25:
+                s7_cor, s7_bg, s7_icone = "#856404", "#ffe5d0", "🟠"
+                s7_titulo = "EXEC. INCIPIENTE"
+            elif ratio_mov <= 0.50:
+                s7_cor, s7_bg, s7_icone = "#856404", "#fff3cd", "🟡"
+                s7_titulo = "EXEC. PARCIAL"
+            elif ratio_mov <= 0.90:
+                s7_cor, s7_bg, s7_icone = "#155724", "#d4edda", "🟢"
+                s7_titulo = "EXEC. SUBSTANCIAL"
+            elif ratio_mov < 1.00:
+                s7_cor, s7_bg, s7_icone = "#004085", "#cce5ff", "🔵"
+                s7_titulo = "EXEC. AVANÇADA"
+            else:
+                s7_cor, s7_bg, s7_icone = "#155724", "#d4edda", "✅"
+                s7_titulo = "EXEC. INTEGRAL"
+
+            s7_detalhe = f"Movim./Desemb.: {ratio_mov*100:.1f}%"
+
+        # SEMÁFORO 8: VIABILIDADE TEMPORAL (I3 = % EXECUÇÃO + L8 = % TEMPO RESTANTE)
+        if dt_ini and dt_fim and dt_fim > dt_ini:
+            dias_rest_l8 = max(0, (dt_fim - hoje).days)
+            perc_tempo_rest_l8 = (dias_rest_l8 / (dt_fim - dt_ini).days) * 100
+        else:
+            perc_tempo_rest_l8 = 0.0
+
+        indice_viabilidade = perc_evol_exec + perc_tempo_rest_l8
+
+        if perc_tempo_rest_l8 <= 0.0:
+            if perc_evol_exec >= 99.9:
+                s8_cor, s8_bg, s8_icone = "#155724", "#d4edda", "✅"
+                s8_titulo = "CONCLUÍDO NO PRAZO"
+                s8_detalhe = "Execução 100% / Vigência encerrada"
+            else:
+                s8_cor, s8_bg, s8_icone = "#721c24", "#f8d7da", "💀"
+                s8_titulo = "CRÍTICA / INEXEQUÍVEL"
+                s8_detalhe = f"Vigência esgotada ({perc_evol_exec:.0f}% exec.)"
+        elif indice_viabilidade < 100.0:
+            s8_cor, s8_bg, s8_icone = "#721c24", "#f8d7da", "🤕"
+            s8_titulo = "EXECUÇÃO RECUPERÁVEL"
+            s8_detalhe = f"Vigência ({perc_tempo_rest_l8:.0f}%) < Pendente ({100-perc_evol_exec:.0f}%)"
+        elif indice_viabilidade < 120.0:
+            s8_cor, s8_bg, s8_icone = "#856404", "#ffe5d0", "🤒"
+            s8_titulo = "EXECUÇÃO EM ATENÇÃO"
+            s8_detalhe = f"Prazo apenas suficiente ({indice_viabilidade:.0f}%)"
+        elif indice_viabilidade < 150.0:
+            s8_cor, s8_bg, s8_icone = "#856404", "#fff3cd", "😐"
+            s8_titulo = "EXECUÇÃO TEMPESTIVA"
+            s8_detalhe = f"Prazo compatível ({indice_viabilidade:.0f}%)"
+        else:
+            s8_cor, s8_bg, s8_icone = "#155724", "#d4edda", "🙂"
+            s8_titulo = "FOLGA TEMPORAL"
+            s8_detalhe = f"Suficiente p/ conclusão ({indice_viabilidade:.0f}%)"
+
+        c5, c6, c7, c8 = st.columns(4)
+        cards_inf = [
+            (c5, s5_cor, s5_bg, s5_icone, s5_titulo, s5_detalhe),
+            (c6, s6_cor, s6_bg, s6_icone, s6_titulo, s6_detalhe),
+            (c7, s7_cor, s7_bg, s7_icone, s7_titulo, s7_detalhe),
+            (c8, s8_cor, s8_bg, s8_icone, s8_titulo, s8_detalhe),
+        ]
+        for col_inf, cor, bg, icone, titulo, detalhe in cards_inf:
             with col_inf:
                 st.markdown(
                     f"""
-                    <div style="background-color: {bg}; border-left: 6px solid {cor}; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; min-height: 76px;">
-                        <div style="color: {cor}; font-weight: 800; font-size: 13px; letter-spacing: 0.3px;">{icone} {titulo}</div>
-                        <div style="color: #212529; font-size: 12px; margin-top: 3px; font-weight: 500;">{detalhe}</div>
+                    <div style="background-color: {bg}; border-left: 6px solid {cor}; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; min-height: 82px;">
+                        <div style="color: {cor}; font-weight: 800; font-size: 12px; letter-spacing: 0.3px;">{icone} {titulo}</div>
+                        <div style="color: #212529; font-size: 12px; margin-top: 4px; font-weight: 500;">{detalhe}</div>
                     </div>
                     """,
                     unsafe_allow_html=True
