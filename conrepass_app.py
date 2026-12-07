@@ -671,7 +671,7 @@ if st.session_state["acesso_liberado"]:
                         st.warning(f"**Resto a Pagar:** {resto_pagar_exibicao}")
 
 
-        elif "📝 Monitoramento" in menu_blocos:
+            elif "📝 Monitoramento" in menu_blocos:
                 situacao_exec = str(obter_valor(resultado, 'Status de Execucao'))
                 situacao_geral = str(obter_valor(resultado, 'Situacao'))
                 acao_monit_exec = obter_valor(resultado, 'Acao de Monitoramnto Execucao')
@@ -691,7 +691,6 @@ if st.session_state["acesso_liberado"]:
                 with col_h:
                     st.write(f"**Técnico / Analista:** {obter_valor(resultado, 'Tecnico / Analista')}")
                     st.write(f"**Data de Vínculo Fiscal:** {obter_valor(resultado, 'Data de Vinculo Fiscal')}")
-
 
                 st.markdown("---")
                 col_p1, col_p2, col_p3 = st.columns(3)
